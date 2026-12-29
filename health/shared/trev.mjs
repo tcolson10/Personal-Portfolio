@@ -74,7 +74,7 @@ function footAt(phase) { const q = (((phase % 1) + 1) % 1) * 8; const i = Math.f
  */
 export const drawTrev = (pose) => drawRunner(TREV, pose);
 export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '', blink = false, air = 0.4, squash = 0, punch = 0, only = '', lose = '', bruised = false } = {}) {
-  const { TANK, SHOES, SHORTS, SHORTS2, HAIR, style, thick } = who; const me = who === TREV; const fat = thick * 0.4 + Math.max(0, belly - 6) * 0.12; const SK = who.skin || SKIN; const SK2 = who.skin2 || SKIN2;
+  const { TANK, SHOES, SHORTS, SHORTS2, HAIR, style, thick } = who; const me = who === TREV; const fat = thick * 0.4 + Math.max(0, belly - 6) * 0.14; const big = clamp((belly - 2) / 14, 0, 1); const SK = who.skin || SKIN; const SK2 = who.skin2 || SKIN2;
   const p = new Pixels(W, H); const lines = new Uint8Array(W * H); const f = ((frame % FRAMES) + FRAMES) % FRAMES; const phase = f / FRAMES; const run = mode === 'run'; const jump = mode === 'jump'; const flex = mode === 'flex'; const still = !run && !jump;
   // Each part gets a soft line in its own colour. Wherever that line ends up on the outside, it turns dark.
   const part = (line, fn) => { const q = new Pixels(W, H); fn(q); const own = q.d.slice(); q.edge(line); for (let i = 0; i < q.d.length; i += 1) if (q.d[i]) { p.d[i] = q.d[i]; lines[i] = own[i] ? 0 : 1; } };
@@ -92,26 +92,35 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
     const hem = [mix(root[0], j.mid[0], who.hem || 0.55), mix(root[1], j.mid[1], who.hem || 0.55)]; part(cloth[2], (q) => { q.limb(...root, ...hem, 4.2 + fat, 4 + fat, cloth[0], cloth[1]); });
   };
   const arm = (far) => {
-    const skin = far ? SK2 : SK; const cover = who.sleeves ? (far ? [TANK[1], TANK[2], TANK[2]] : TANK) : skin; const root = [neck[0] + (far ? 4 : -3) + thick * (far ? 0.6 : -0.6), neck[1] + 4]; let j;
+    const skin = far ? SK2 : SK; const cover = who.sleeves ? (far ? [TANK[1], TANK[2], TANK[2]] : TANK) : skin; const root = [neck[0] + (far ? 4 : -3 - big * 2) + thick * (far ? 0.6 : -0.6), neck[1] + 4]; let j;
     if (flex) { const pump = f % 6 > 2 ? 1 : 0; const s = far ? 1 : -1; const at = [root[0] + (far ? 2 : -2), root[1] - 1]; const el = [at[0] + s * (far ? 10 : 9), at[1] + 1 - pump]; const to = [el[0] + s * (1 - pump), el[1] - 9]; part(skin[2], (q) => { q.limb(...at, ...el, 2.8, 2.6, skin[0], skin[1]); q.oval(at[0] + s * 5, at[1] - 1 - pump, 2.6, 1.6 + pump * 0.6, skin[0]); q.limb(...el, ...to, 2.5, 1.3, skin[0], skin[1]); if (!far) { q.rect(to[0] - 2, to[1] + 2, 4, 2, BAND[1]); q.dot(to[0] - 1, to[1] + 2, '#7ff0cf'); } hand(q, el, to, skin); }); return; }
     if (punch && !far) { // The glove goes out fast and comes back slower.
       const k = punch < 0.3 ? punch / 0.3 : 1 - (punch - 0.3) / 0.7; const to = [root[0] + 4 + k * 13, root[1] - 1]; part(skin[2], (q) => q.limb(...root, ...to, 2.6, 1.8, skin[0], skin[1])); part('#6e1620', (q) => q.art(GLOVE, to[0] - 1, to[1] - 5, { r: '#f0413a', d: '#b3202b', w: '#ffffff' })); return;
     }
-    if (run) { const c = Math.cos(TAU * (phase + (far ? 0.5 : 0))); j = reach(root, sad ? -8 - c * 24 : -14 - c * 46, sad ? 50 : 98 - c * 14); } else if (jump) j = far ? reach(root, mix(105, 140, Math.sin(clamp(air * 1.4, 0, 1) * Math.PI * 0.5)), 6, 9, 8) : reach(root, mix(-62, -30, air), 70); else j = reach(root, far ? 8 : -10 - squash * 20, far ? 12 : 22, 7, 6);
+    if (run) { const c = Math.cos(TAU * (phase + (far ? 0.5 : 0))); j = reach(root, sad ? -8 - c * 24 : -14 - big * 24 - c * (46 - big * 16), sad ? 50 : 98 - big * 34 - c * 14); } else if (jump) j = far ? reach(root, mix(105, 140, Math.sin(clamp(air * 1.4, 0, 1) * Math.PI * 0.5)), 6, 9, 8) : reach(root, mix(-62, -30, air), 70); else j = reach(root, far ? 8 : -10 - squash * 20, far ? 12 : 22, 7, 6);
     part(cover[2], (q) => { q.limb(...root, ...j.mid, 2.6 + fat, 2.2 + fat, cover[0], cover[1]); q.limb(...j.mid, ...j.end, 2.2 + fat, who.sleeves ? 2 : 1.2, cover[0], cover[1]); if (!far && me) { const w = [mix(j.mid[0], j.end[0], 0.7), mix(j.mid[1], j.end[1], 0.7)]; q.limb(...w, ...w, 1.7, 1.7, BAND[1]); q.dot(...w, '#7ff0cf'); } hand(q, j.mid, j.end, skin, jump && far ? OPEN : FIST); });
+  };
+  // The gut. It hangs low, swings a beat behind his feet, and wins its argument with the shirt.
+  const paunch = () => {
+    const beat = run ? Math.cos(TAU * 2 * (phase - 0.36)) : jump ? mix(-1, 1, air) : breath ? 0.4 : -0.2; const r = 5 + big * 7; const rx = r * (1.02 + 0.07 * beat * big + squash * 0.16); const ry = r * (0.94 - 0.07 * beat * big - squash * 0.14);
+    const cx = hip[0] + lean * 0.4 + wide - r * 0.38; const cy = hip[1] - r * 0.42 + beat * big * 1.5 + squash * 2; const bare = me && belly > 5; const tuck = (dx) => cy + ry * (0.42 - big * 0.55) + (1 - dx * dx) * 1.6 - dx * 0.8;
+    if (bare && big > 0.35) part(SK[2], (q) => { const s = 1.6 + big * 2.2; q.oval(hip[0] - wide + 1, hip[1] - 1.5 + beat * big, s, s * 0.8, SK[1]); q.oval(hip[0] - wide + 1.4, hip[1] - 2.2 + beat * big, s * 0.7, s * 0.5, SK[0]); });
+    part(bare ? SK[2] : TANK[2], (q) => {
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) { const dy = (y - cy) / ry; const half = rx * (1 + 0.13 * dy) * Math.sqrt(Math.max(0, 1 - dy * dy)); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x += 1) { const dx = (x - cx) / rx; const dark = dx * 0.5 + dy * 0.85; const line = tuck(dx); if (!bare || y < line - 0.5) q.dot(x, y, dark > 0.5 || (bare && y > line - 1.5) ? TANK[1] : TANK[0]); else if (y < line + 0.5) q.dot(x, y, TANK[2]); else q.dot(x, y, y < line + 1.5 || dark > 0.72 ? SK[1] : SK[0]); } }
+      // A shine on the shirt where it is stretched, and the creases that go with it.
+      q.line(cx + rx * 0.15, cy - ry * 0.78, cx + rx * 0.55, cy - ry * 0.5, 1, '#57546d'); if (big > 0.4) q.line(cx - rx * 0.5, cy - ry * 0.45, cx - rx * 0.1, cy - ry * 0.3, 1, TANK[1]);
+      if (bare) { const nx = cx + rx * 0.52; const ny = tuck(0.52) + 2.4 + big * 1.4; q.rect(nx, ny, 1 + Math.round(big), 2, SK[2]); q.dot(nx - 1, ny + 2, '#ffe0c8'); if (big > 0.3) { q.rect(cx - rx * 0.2, ny - 1, 3 + big * 2, 1, '#ffe0c8'); q.dot(nx - 1, ny + 4, HAIR.l); } }
+    });
   };
   const torso = () => {
     const rows = hip[1] - neck[1] + 2; const side = []; const skew = (k) => neck[0] + (hip[0] - neck[0]) * k;
     part(SK[2], (q) => q.rect(neck[0] - 2, neck[1] - 3, 5, 5, SK[1]));
     part(TANK[2], (q) => {
-      for (let i = 0; i <= rows; i += 1) { const k = i / rows; const c = skew(k); const gut = Math.min(6, belly) * Math.sin(Math.min(1, k * 1.05) * Math.PI) ** 1.5; const slope = i === 0 ? 1.6 : i === 1 ? 0.6 : 0; const l = Math.round(c - wide - 0.5 + slope); const r = Math.round(c + wide + 0.5 + gut - slope); const y = neck[1] + i; const band = i > rows - 3; side.push([l, r, y]); q.rect(l, y, r - l, 1, band ? SHORTS[0] : TANK[0]); q.rect(l, y, 2, 1, band ? SHORTS[1] : TANK[1]); if (!band && i > 2) q.dot(r - 1, y, TANK[1]); if (i === rows - 3) q.rect(l, y, r - l, 1, TANK[1]); if (i < 3) q.rect(Math.round(c) - 1 + (i > 1 ? 1 : 0), y, i > 1 ? 2 : 4, 1, SK[1]); }
+      for (let i = 0; i <= rows; i += 1) { const k = i / rows; const c = skew(k); const gut = Math.min(2, belly) * Math.sin(Math.min(1, k * 1.05) * Math.PI) ** 1.5; const slope = i === 0 ? 1.6 : i === 1 ? 0.6 : 0; const l = Math.round(c - wide - 0.5 + slope); const r = Math.round(c + wide + 0.5 + gut - slope); const y = neck[1] + i; const band = i > rows - 3; side.push([l, r, y]); q.rect(l, y, r - l, 1, band ? SHORTS[0] : TANK[0]); q.rect(l, y, 2, 1, band ? SHORTS[1] : TANK[1]); if (!band && i > 2) q.dot(r - 1, y, TANK[1]); if (i === rows - 3) q.rect(l, y, r - l, 1, TANK[1]); if (i < 3) q.rect(Math.round(c) - 1 + (i > 1 ? 1 : 0), y, i > 1 ? 2 : 4, 1, SK[1]); }
       if (me) for (let i = 2; i < 8; i += 1) { const [l, , y] = side[i]; q.rect(l, y, i < 6 ? 3 : 2, 1, SK[1]); } // the sides are cut out
     });
     { const [l, r, y] = side[rows]; for (let i = l; i < r; i += 1) if (p.d[(y + 1) * W + i] === ink(TANK[2])) { p.dot(i, y + 1, SHORTS[1]); lines[(y + 1) * W + i] = 0; } for (const [a, b, c] of side.slice(rows - 2)) for (const e of [a - 1, b]) if (p.d[c * W + e] === ink(TANK[2])) p.dot(e, c, SHORTS[2]); }
-    if (belly > 6) { // Past a point it is a ball, and the shirt gives up on the bottom of it.
-      const r = 6 + Math.min(12, belly - 6) * 0.42; const cx = hip[0] + wide + lean * 0.4 - r * 0.42; const cy = hip[1] - r * 0.45; const hem = cy + r * 0.38;
-      part(TANK[2], (q) => { q.oval(cx, cy, r, r, TANK[1]); q.oval(cx - 0.8, cy - 0.8, r - 1, r - 1, TANK[0]); q.oval(cx + r * 0.3, cy - r * 0.45, r * 0.28, r * 0.18, '#57546d'); for (let y = Math.round(hem); y <= cy + r; y += 1) for (let i = Math.floor(cx - r); i <= cx + r; i += 1) if (q.d[y * W + i]) q.dot(i, y, y === Math.round(hem) ? TANK[2] : y > cy + r - 2 || i > cx + r * 0.8 ? SK[1] : SK[0]); q.dot(cx + r * 0.45, hem + r * 0.28, SK[2]); });
-    } else if (belly > 3) { const [l, r, y] = side[rows - 3]; p.rect(Math.max(l, r - 5), y, 4, 1, SK[0]); }
+    if (belly > 2) paunch();
   };
   const head = () => {
     const nod = run ? Math.round(0.6 * Math.cos(TAU * 2 * (phase - 0.27))) : 0; const x = neck[0] - 9; const y = neck[1] - 19 + nod + (sad ? 2 : 0);
@@ -123,6 +132,7 @@ for (let i = -1; i <= 7; i += 1) { // one lock at a time, each its own length
       }
     });
     if (style === 'mop') part(HAIR.line, (q) => { const swing = run ? (Math.sin(TAU * 2 * (phase - 0.32)) > 0.3 ? 1 : 0) : jump && air > 0.4 ? 1 : 0; q.art(NAPE, x, y + 8, HAIR, (j) => (j > 8 ? -swing : 0)); });
+    if (me && belly > 7) part(SK[2], (q) => { q.oval(x + 13, y + 18.5, 5 + big * 1.5, 1.8 + big * 1.4, SK[1]); q.oval(x + 13.5, y + 18, 4.5 + big * 1.5, 1.2 + big * 1.2, SK[0]); }); // chins, plural
     part(SK[2], (q) => { const set = { ...(run && !mood ? (f % 6 < 3 ? MOOD.effort : {}) : MOOD[mood] || {}), ...(blink ? BLINK : {}) }; if (who.lashes && !['sad', 'dizzy'].includes(mood)) { set[2] = 'sSSSSBBSSSBBSS.'; set[3] = 'sSSSSSSSSSSSSS.'; } const shave = (row) => { let t = row; if (!who.stache) t = t.replace(/[Mm]/g, 'S'); if (!who.beard) t = t.replace(/b/g, 's'); return t; }; q.art(FACE.map((r, i) => shave(set[i] || r)), x + 6, y + 7, { ...PAINT, ...who.face, B: HAIR.d }); if (who.lashes && !blink && mood !== 'dizzy') for (const i of [11, 16]) q.dot(x + i - 1, y + 11, PAINT.E); });
     // Ear, with a sideburn in front.
     const ear = () => p.art(['.SS.', 'SsSS', 'SssS', '.sS.'], x + 4, y + 11, { S: SK[0], s: SK[1] }); if (style === 'long') for (let j = 9; j < 19; j += 1) p.rect(x + 4, y + j, [4, 4, 4, 3, 3, 3, 2, 2, 2, 1][j - 9], 1, j % 4 ? HAIR.b : HAIR.l);

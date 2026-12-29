@@ -174,3 +174,8 @@ test('fastest times: read once, kept across syncs, dropped when the run changes,
   const m = await db.get(`health/${OWNER}/runs/2026-12`); m.runs[1].bestAt = Date.now() - 6.1 * DAY; await db.set(`health/${OWNER}/runs/2026-12`, m); fake.fail = () => fake.J({}, 500); await cron(); assert.equal((await db.get(`health/${OWNER}/runs/2026-12`)).runs[1].best, undefined);
   fake.fail = () => fake.J({}, 429); assert.equal((await read()).error, 'rate_limited'); assert.equal((await home(cookie)).runs.length, 3, 'a limit changes nothing');
 });
+test('a renpho export adds to what the phone sent, and only the owner can send one', async () => {
+  const text = 'Date,Time,Weight(kg),Body Fat(%),Muscle Mass(kg),Metabolic Age\n2026.12.28,06:40:10,80.0,20.1,60.5,36\n'; assert.equal((await send('POST', '/api/health/body/file', { body: { text } })).status, 401);
+  const { cookie } = await signIn(); await upload(await phoneKey(cookie), '[sleep]\n2026-12-27T22:00:00-07:00 | 2026-12-28T05:00:00-07:00 | Core'); const go = (t) => send('POST', '/api/health/body/file', { cookie, body: { text: t } });
+  assert.deepEqual(await (await go(text)).json(), { days: 1, skipped: 0 }); await go(text); const d = (await home(cookie)).days['2026-12-28']; assert.equal(d.sleep, 420); assert.equal(d.muscle, 60.5); assert.equal(d.age, 36); assert.equal((await go('nope')).status, 400); assert.equal(claude.sent.length, 0);
+});

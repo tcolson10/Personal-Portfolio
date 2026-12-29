@@ -17,8 +17,8 @@ export function punch(g) { g.played = true; if (g.scene && g.scene.kind !== 'spa
 export function hold(g, way, on) { if (on) { g.played = true; g.until[way] = g.time + BURST; g.until[way === 'fast' ? 'slow' : 'fast'] = 0; } g.held[way] = on; }
 export const letGo = (g) => { g.held = {}; };
 
-/** Three snacks without a miss and it starts to show. */
-function eat(g) { g.happy = 1.4; g.row += 1; g.events.push('snack'); if (g.row >= 3) { g.fat = Math.min(12, g.fat + 1.8); g.warn = 2.8; if (g.row === 4) g.events.push('fat'); } }
+/** Two snacks without a miss and it starts to show. */
+function eat(g) { g.happy = 1.4; g.row += 1; g.events.push('snack'); if (g.row >= 2) { g.fat = Math.min(14, g.fat + 3.6); g.warn = 2.8; if (g.row === 3) g.events.push('fat'); } }
 function start(g, kind, more = {}) { g.scene = kind === 'space' ? { ...newSpace(), goal: SPEED * LENGTH.space } : { kind, t: 0, ...more }; g.friend = null; g.guest = null; g.snack = null; g.punch = 0; g.air = 0; g.land = 0; g.sad = 0; g.happy = 0; }
 /** The road is behind him for these. Each one leads to the next. */
 function tickScene(g, dt, w, mid, want) {
@@ -30,7 +30,7 @@ function tickScene(g, dt, w, mid, want) {
 const height = (g) => HIGH * (1 - g.fat * 0.035);
 const middle = (w) => Math.round(w * (w < 200 ? 0.36 : 0.5));
 /** Running burns snacks off, and sprinting burns them faster. */
-const burn = (g, dt) => { const was = g.fat; g.fat = Math.max(0, was - dt * 0.12 * (g.pace > 1.4 ? 2.5 : 1)); g.slim = was && !g.fat ? 2.4 : Math.max(0, g.slim - dt); };
+const burn = (g, dt) => { const was = g.fat; g.fat = Math.max(0, was - dt * 0.14 * (g.pace > 1.4 ? 2.5 : 1)); g.slim = was && !g.fat ? 2.4 : Math.max(0, g.slim - dt); };
 /** Moves everything on by `dt` seconds, on a screen `w` wide. What happened is added to `g.events`. */
 export function tick(g, dt, w, { done = false, still = false } = {}) {
   const mid = middle(w); g.time += dt; g.sad = Math.max(0, g.sad - dt); g.happy = Math.max(0, g.happy - dt); g.warn = Math.max(0, g.warn - dt); g.shake = Math.max(0, g.shake - dt); burn(g, dt); g.bruised = Math.max(0, g.bruised - dt);

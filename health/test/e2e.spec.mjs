@@ -32,7 +32,7 @@ test('runs: the list, one run with its replay, and back to the same place', asyn
 });
 test('body: numbers, day one against now, and two charts', async ({ page }) => {
   await page.locator('a.panel').nth(1).click(); const h = page.locator('.me h1'); await expect(h).toHaveText(/^\d+ lb$/); const now = await h.innerText();
-  await page.getByText('Day one').click(); await expect(h).not.toHaveText(now); await expect(page.locator('.chart')).toHaveCount(2); await page.getByRole('link', { name: 'Home', exact: true }).click(); await expect(page.locator('.poster')).toBeVisible();
+  await page.getByText('Day one').click(); await expect(h).not.toHaveText(now); await expect(page.locator('.chart')).toHaveCount(2); await expect(page.locator('.scale')).toContainText('Metabolic age'); await expect(page.locator('.scale')).toContainText('Muscle mass'); await page.getByRole('link', { name: 'Home', exact: true }).click(); await expect(page.locator('.poster')).toBeVisible();
 });
 test('settings: units stick, and nothing asks for typed-in data', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).click(); await page.getByText('Kilometers, kilos').click(); await page.getByText('How to set it up').click(); await expect(page.locator('.steps li')).toHaveCount(6); await expect(page.locator('main input:not([type=radio])')).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { HttpError, rateLimit, readText } from './http.mjs';
 import { randomToken, sha256 } from './crypto.mjs';
 import { parsePhone } from '../shared/phone.mjs';
+import { parseRenpho } from '../shared/renpho.mjs';
 
 export const PHONE = (owner) => `health/${owner}/state/phone`;
 const BODY = (owner) => `health/${owner}/body`; // one document per year
@@ -29,13 +30,21 @@ export async function mergeDays(t, owner, days) {
     t.set(`${BODY(owner)}/${y}`, { days: all });
   });
 }
+const sane = (days) => Object.entries(days).filter(([d]) => d >= '2010-01-01' && Date.parse(d) < Date.now() + 86400000);
+/** The Renpho app's own export, picked by the signed-in owner. It adds to what the phone sent. */
+export async function addFile(ctx, owner, text) {
+  let r; try { r = parseRenpho(text); } catch (e) { throw new HttpError(400, e.message); }
+  const all = sane(r.days); if (!all.length) throw new HttpError(400, 'No weigh-ins could be read from that file.');
+  await ctx.db.tx((t) => mergeDays(t, owner, Object.fromEntries(all)));
+  return { days: all.length, skipped: r.skipped };
+}
 export async function ingest(ctx, req) {
   await rateLimit(ctx.db, `phone-ip:${ctx.ip}`, 60, 900);
   const token = /^Bearer (thp_[A-Za-z0-9_-]{43})$/.exec((req.headers.get('authorization') || '').trim())?.[1];
   const key = token ? await ctx.db.get(`${KEYS}/${sha256(token)}`) : null;
   if (!key || key.owner !== ctx.owner) throw new HttpError(401, 'Not authorized.');
   let r; try { r = parsePhone(await readText(req, 2 * 1024 * 1024)); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, e.message); }
-  const all = Object.entries(r.days).filter(([d]) => d >= '2010-01-01' && Date.parse(d) < Date.now() + 86400000);
+  const all = sane(r.days);
   const result = { weights: all.filter(([, d]) => d.weight).length, nights: all.filter(([, d]) => d.sleep).length, skipped: r.skipped, problems: r.problems };
   if (!all.length && !r.skipped) throw new HttpError(400, 'Nothing arrived. Check that Shortcuts may read Health.');
   await ctx.db.tx(async (t) => { const p = await t.get(PHONE(key.owner)); if (all.length) await mergeDays(t, key.owner, Object.fromEntries(all)); if (p) t.set(PHONE(key.owner), { ...p, last: Date.now(), result }); });

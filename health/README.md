@@ -27,6 +27,7 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | `shared/{trev,coach,world}.mjs` | The runner and the friends he passes, Coach, and the road and map |
 | `shared/{places,wilds}.mjs`, `shared/paintbox.mjs` | The places along the road, what lives in each, and the brushes they share |
 | `shared/game.mjs` | The game: speed, jumping, snacks, punching, the finish line |
+| `shared/renpho.mjs` | Reads the file the Renpho app exports |
 | `shared/scenes.mjs` | What aliens, Bigfoot and Coach do to him if he punches them |
 | `client/{Sprite,World,Coach,LevelMap}.jsx` | How they move and what they react to |
 
