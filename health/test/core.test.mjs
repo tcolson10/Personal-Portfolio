@@ -6,7 +6,7 @@ import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
 import { LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
 import { parsePhone } from '../shared/phone.mjs';
-import { build, drawTrev } from '../shared/trev.mjs';
+import { build, drawRunner, drawTrev, FRIENDS } from '../shared/trev.mjs';
 import { drawCoach } from '../shared/coach.mjs';
 import { climb, DAY, drawMap, drawWorld, buildWorld } from '../shared/world.mjs';
 import { Pixels } from '../shared/pixels.mjs';
@@ -62,9 +62,12 @@ test('every roast can be told, reads cleanly and never guesses', () => {
   const all = [facts([]), facts([run('2026-12-28', 4, { moving: 4 * 420, elapsed: 4 * 420 + 400, hr: 160, climb: 150, time: '06:00:00' }), run('2026-12-20', 25)], DAYS), facts([run('2026-12-10', 12, { moving: 12 * 330, indoor: true, time: '21:00:00' })], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 162 - x.weight, sleep: 300 }]))),
     facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } }), facts([run('2026-12-28', 8)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { weight: 162 - x.weight }])))];
   const told = new Set();
-  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length < 190, t); });
+  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length < 200, t); });
   assert.deepEqual(LINES.map((l, i) => (told.has(i) ? null : l[0])).filter((x) => x !== null), [], 'lines nothing can trigger');
-  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill|\b(damn|hell|shit|ass|crap)\b/i.test(l.toString())));
+  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill/i.test(l.toString())));
+});
+test('Coach swears rarely, and only damn or hell', () => {
+  const said = LINES.map(([, line]) => line.toString()); assert.ok(!said.some((s) => /\b(shit\w*|ass|asses|asshole|bitch\w*|bastard\w*|crap\w*|piss\w*|f+u+c+k\w*)\b/i.test(s))); const n = said.filter((s) => /\b(damn|hell)\b/i.test(s)).length; assert.ok(n > 3 && n < LINES.length / 8, `${n} of ${LINES.length}`);
 });
 test('roasts do not repeat until all that fit are used up', () => {
   const f = facts([run('2026-12-28', 8)], DAYS); const fit = LINES.filter(([n]) => n.split(' ').filter(Boolean).every((k) => f[k] != null)).length; const told = [];
@@ -92,6 +95,7 @@ test('every sprite draws inside its frame, and the belly follows the numbers', (
   const ref = { weight: 80, bodyFat: 20 }; assert.equal(build({}, ref).belly, 0); assert.equal(build({ weight: 90 }, {}).belly, 0); assert.ok(build({ weight: 90, bodyFat: 25 }, ref).belly > 2); assert.ok(build({ weight: 72, bodyFat: 15 }, ref).belly < 0); assert.ok(build({ weight: 999, bodyFat: 90 }, ref).belly <= 6);
   const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
   for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
+  for (const who of FRIENDS) for (const mood of ['', 'smile']) for (let frame = 0; frame < 12; frame += 1) inside(drawRunner(who, { mode: 'run', mood, frame }), true);
   for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
   const p = new Pixels(97, 140); drawWorld(p, buildWorld(DAY), 12345, 3); assert.ok(p.d.every(Boolean), 'no holes in the scenery'); assert.ok(drawMap(90, 100, DAY, 0.4).d.every(Boolean)); assert.ok(climb(0) < climb(0.5) && climb(0.5) < climb(1) && climb(1) <= 1.01);
 });
