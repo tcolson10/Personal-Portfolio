@@ -3,7 +3,7 @@ import { openFirestore } from './db.mjs';
 import { HttpError, html, json, rateLimit, readJson, redirect } from './http.mjs';
 import * as auth from './auth.mjs';
 import * as strava from './strava.mjs';
-import { createKey, eraseBody, ingest, PHONE, readBody, removeKey } from './body.mjs';
+import { addFile, createKey, eraseBody, ingest, PHONE, readBody, removeKey } from './body.mjs';
 import { eraseRoasts, freshRoasts } from './roast.mjs';
 import { appPage, privacyPage, signInPage } from './page.mjs';
 import { safeEqual } from './crypto.mjs';
@@ -91,7 +91,9 @@ async function route(ctx, req, url, p, getDb) {
     const synced = await strava.syncStrava(ctx, ctx.owner); if (synced.done) await strava.readBests(ctx, ctx.owner, 60);
     return json({ ok: true, ...synced });
   }
-  if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); return json(await ingest(ctx, req)); }
+  if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); 
+    // The phone shows `message` whatever happens, so a wrong key says so.
+    try { return json(await ingest(ctx, req)); } catch (e) { if (e instanceof HttpError) return json({ error: e.message, message: e.status === 401 ? 'That key doesn’t work. Make a new one in Settings.' : e.message }, e.status); throw e; } }
 
   // ---- Sign-in ----
   if (is('POST', 'sandbox', 'enter')) {
@@ -131,6 +133,7 @@ async function route(ctx, req, url, p, getDb) {
     return json({ ok: true }, 200, { 'Set-Cookie': auth.setCookie(ctx.secure, 'th_session', '', 0) }); }
   if (config.sandbox) throw new HttpError(m === 'GET' ? 404 : 400, m === 'GET' ? 'Not found.' : 'This is a preview, so that is switched off.');
   if (is('POST', 'phone')) return json(await createKey(ctx, owner), 201);
+  if (is('POST', 'body', 'file')) { await rateLimit(ctx.db, 'file', 20, 900); return json(await addFile(ctx, owner, String((await readJson(req, 3 * KB * KB)).text || ''))); }
   if (is('DELETE', 'phone')) { await removeKey(ctx, owner); return json({ ok: true }); }
   if (is('POST', 'strava', 'sync')) { await rateLimit(ctx.db, 'sync', 2, 60); return json(await strava.syncStrava(ctx, owner)); }
   // Four goes of twenty leaves some of Strava's hundred reads per 15 minutes for everything else.

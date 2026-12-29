@@ -26,7 +26,7 @@ export function signInPage(ctx, code) {
 }
 export const privacyPage = () => shell('Trev’s Health: privacy', `<main class="gate"><article class="gate-card prose"><h1>Privacy</h1>
 <p>Trev’s Health is a private training journal with one user, its owner. No one else can sign in, and nothing in it is shared or sold.</p>
-<h2>What it collects</h2><p>With the owner’s permission it reads their running activities from the Strava API. The owner’s own phone can also send their weight, body fat and sleep.</p>
+<h2>What it collects</h2><p>With the owner’s permission it reads their running activities from the Strava API. The owner’s own phone can also send their weight, body measurements, sleep, steps, calories, floors climbed and resting heart rate from Apple Health, and the owner can add their smart scale’s export file.</p>
 <h2>How it is kept</h2><p>Strava data is a temporary copy, removed within seven days unless refreshed, and within 48 hours of being deleted on Strava. Access tokens are encrypted. The site runs on Vercel and stores its data in Google Firestore.</p>
 <h2>AI</h2><p>If the owner switches it on, jokes are written by Anthropic’s Claude from the owner’s weight, body fat, sleep and race date. No Strava data is sent to any AI system or analytics service.</p>
 <h2>Withdrawing consent and deletion</h2><p>Disconnecting in Settings, or removing the app in Strava’s settings, ends access and deletes the Strava data held here. Settings confirms when deletion is complete.</p>

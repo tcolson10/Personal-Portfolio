@@ -30,12 +30,13 @@ test('runs: the list, one run with its replay, and back to the same place', asyn
   await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible(); await expect(page.getByRole('heading', { name: 'Splits' })).toBeVisible(); await page.getByRole('button', { name: 'Pause' }).click(); await page.getByLabel('Position in the run').fill('600'); await expect(page.locator('.live')).toContainText('10:00');
   await page.goBack(); await expect(page.locator('.run-list a')).toHaveCount(60); await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 400);
 });
-test('body: numbers, day one against now, and two charts', async ({ page }) => {
+test('body: numbers, day one against now, and its charts', async ({ page }) => {
   await page.locator('a.panel').nth(1).click(); const h = page.locator('.me h1'); await expect(h).toHaveText(/^\d+ lb$/); const now = await h.innerText();
-  await page.getByText('Day one').click(); await expect(h).not.toHaveText(now); await expect(page.locator('.chart')).toHaveCount(2); await page.getByRole('link', { name: 'Home', exact: true }).click(); await expect(page.locator('.poster')).toBeVisible();
+  await page.getByText('Day one').click(); await expect(h).not.toHaveText(now); await expect(page.locator('.chart')).toHaveCount(3); await expect(page.locator('.scale').first()).toContainText('Metabolic age'); await expect(page.locator('.scale').first()).toContainText('Muscle mass'); await page.getByRole('link', { name: 'Home', exact: true }).click(); await expect(page.locator('.poster')).toBeVisible();
 });
 test('settings: units stick, and nothing asks for typed-in data', async ({ page }) => {
-  await page.getByRole('link', { name: 'Settings' }).click(); await page.getByText('Kilometers, kilos').click(); await page.getByText('How to set it up').click(); await expect(page.locator('.steps li')).toHaveCount(6); await expect(page.locator('main input:not([type=radio])')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Settings' }).click(); await page.getByText('Kilometers, kilos').click(); await page.getByText('How to set it up').click(); await expect(page.locator('.steps').first().locator('li')).toHaveCount(6); await expect(page.locator('main input:not([type=radio])')).toHaveCount(0); await expect(page.locator('.feeds tbody tr.got')).toHaveCount(12);
+  const file = await page.request.get(await page.getByRole('link', { name: 'Get the Shortcut' }).getAttribute('href')); expect(file.status()).toBe(200); expect((await file.body()).subarray(0, 4).toString()).toBe('AEA1');
   await page.goto('/health'); await expect(page.locator('.poster-goal')).toContainText('/km'); await expect(page.locator('a.panel').nth(1)).toContainText('kg');
 });
 test('reduced motion holds still', async ({ page }) => {

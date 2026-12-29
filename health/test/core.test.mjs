@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as U from '../shared/units.mjs';
 import * as D from '../shared/dates.mjs';
+import { parseRenpho } from '../shared/renpho.mjs';
 import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
 import { HECKLES, heckle, LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
@@ -51,7 +52,7 @@ test('weeks run Monday to Sunday and unknown history is not zero', () => {
   assert.equal(w[3].count, 3); assert.equal(A.rolling(runs, '2026-12-27', 7).distance, 15000); assert.equal(A.rolling([], '2026-12-27', 7).count, 0);
 });
 
-const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420 }]));
+const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420, age: 36, muscle: 60, steps: i % 2 ? 4000 : 9000 }]));
 test('body numbers: averages, change, start and stale readings', () => {
   const b = bodyNow(DAYS, '2026-12-29'); near(b.weight, 80); near(b.month, -2); near(b.start, 82); assert.equal(b.sleep.value, 420); assert.equal(b.fat, 20);
   const old = bodyNow(DAYS, '2027-02-01'); assert.equal(old.weight, null); assert.equal(old.month, null); assert.equal(old.sleep, null); assert.equal(old.weighed, '2026-12-29');
@@ -146,3 +147,16 @@ test('the weekly average leaves out this week and weeks before the first run', (
 test('friends leave before a stranger shows up', () => { const g = G.newGame(40, () => 0); let both = 0; play(g, 60, () => { if (g.scene) return; if (g.guest && g.friend && !g.friend.fell && !g.friend.nope && Math.abs(g.guest.x - g.friend.x) < 20) both += 1; }); assert.equal(both, 0); });
 test('game: he slims down again by running, and sprinting is quicker', () => { const time = (fast) => { const g = G.newGame(40, () => 0.99); g.fat = 6; if (fast) G.hold(g, 'fast', true); let t = 0; while (g.fat && t < 120) { play(g, 0.5); t += 0.5; } assert.ok(g.slim > 0); return t; }; const jog = time(false); assert.ok(jog < 60, `${jog}`); assert.ok(time(true) < jog * 0.6); });
 test('a round belly at every size stays inside the frame', () => { for (let belly = 6; belly <= 18; belly += 1) for (const mode of ['run', 'jump', 'stand']) for (let frame = 0; frame < 12; frame += 3) { const p = drawTrev({ mode, belly, frame, air: frame / 11 }); for (let y = 0; y < p.h; y += 1) assert.ok(!p.d[y * p.w] && !p.d[y * p.w + p.w - 1]); } });
+test('renpho: both kinds of export, either unit, missing values, one weigh-in a day', () => {
+  const a = parseRenpho('\ufeffDate,Time,Weight(kg),BMI,Body Fat(%),Muscle Mass(kg),BMR(kcal),Metabolic Age,Remarks\r\n2026.12.28,19:00:00,81.0,24.6,21.0,60.1,1700,37,\r\n2026.12.28,06:40:10,80.0,24.3,20.1,60.5,1690,36,"a, b"\r\n2026.12.27,06:41:00,80.4,--,--,--,--,--,\r\nbad,row\r\n');
+  assert.deepEqual(a.days['2026-12-28'], { weight: 80, fat: 20.1, muscle: 60.5, age: 36, bmi: 24.3, bmr: 1690 }); assert.deepEqual(a.days['2026-12-27'], { weight: 80.4 }); assert.equal(a.skipped, 1);
+  const b = parseRenpho('Time of Measurement,Weight(lb),Fat-free Body Weight(lb),Visceral Fat\n"12/28/2026, 06:40:10 AM",180,144.0,9\n'); near(b.days['2026-12-28'].weight, 81.65); near(b.days['2026-12-28'].lean, 65.32); assert.equal(b.days['2026-12-28'].visceral, 9);
+  assert.throws(() => parseRenpho('hello'), /Renpho/); assert.throws(() => parseRenpho('Date,Time,Weightless\n'), /weights/);
+});
+test('game: a few snacks are enough to show', () => { const g = G.newGame(40, () => 0.99); play(g, 60, () => { if (g.row < 4 && g.snack && g.snack.x < 158) G.jump(g); if (g.row === 4 && !g.peak) g.peak = g.fat; }); assert.ok(g.peak > 7, `${g.peak}`); });
+test('phone: what the ready-made Shortcut sends', () => {
+  const list = (k, rows) => ['dates', 'values', 'unit', 'source'].map((p, i) => `[${k} ${p}]\n${rows.map((r) => r[i]).join('\n')}`).join('\n'); const at = (h) => `2026-12-28T${h}:00:00-07:00`;
+  const text = [list('weight', [[at('06'), '180.4', 'lb', 'Renpho Health']]), list('fat', [[at('06'), '20.1', '%', 'Renpho Health']]), list('bmi', []), list('lean', [[at('06'), '65', 'kg', 'Renpho Health']]), list('steps', [[at('08'), '3,000', 'count', 'Connect'], [at('12'), '4500', 'count', 'Connect'], [at('08'), '2900', 'count', 'iPhone'], [at('13'), '200', 'count', 'iPhone']]), list('active', [[at('08'), '418.4', 'kJ', 'Connect']]), list('flights', []), list('rhr', [[at('00'), '52', 'count/min', 'Connect']]), '[sleep starts]\n\n[sleep ends]\n\n[sleep stages]\n'].join('\n');
+  const r = parsePhone(text); assert.deepEqual(r.problems, []); assert.deepEqual(r.days, { '2026-12-28': { weight: 81.83, fat: 20.1, lean: 65, rhr: 52, steps: 7500, active: 100 } });
+  assert.deepEqual(parsePhone('[weight dates]\n2026-12-28\n2026-12-27\n[weight values]\n80\n81\n[weight unit]\nkg\nkg\n[weight source]\nA').days, { '2026-12-28': { weight: 80 }, '2026-12-27': { weight: 81 } }, 'a short source list is ignored');
+});

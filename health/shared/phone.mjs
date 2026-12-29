@@ -1,47 +1,58 @@
-// What the iPhone Shortcut sends: plain text. Shortcuts writes a list as one item per line, so each
-// kind of sample arrives as matching lists: [weight dates] and [weight lb], [fat dates] and [fat],
-// [sleep starts], [sleep ends] and [sleep stages]. One sample per line also works, split by "|",
-// under [weight], [fat] or [sleep].
+// What the iPhone Shortcut sends: plain text. Shortcuts writes a list as one item per line, so each kind of
+// sample arrives as matching lists: [steps dates], [steps values], [steps unit] and [steps source].
+// Sleep is [sleep starts], [sleep ends] and [sleep stages]. One sample per line also works, split by "|", under
+// [weight], [fat] or [sleep]. A kind the phone has nothing for is simply empty.
 import { parseTimestamp } from './dates.mjs';
 import { KG_PER_LB } from './units.mjs';
 
-const RANGE = { weight: [30, 300], fat: [2, 70] };
-const LIMIT = 20000;
-const LISTS = { weight: ['dates', 'lb|kg'], fat: ['dates', '%?'], sleep: ['starts', 'ends', 'stages'] };
+/** [key, name in Apple Health's Shortcuts list, days to look back, how a day is made up, allowed range]. The Shortcut is built from this too. */
+export const KINDS = [
+  ['weight', 'Weight', 365, 'mass', [30, 300]], ['fat', 'Body Fat Percentage', 365, 'one', [2, 70]], ['bmi', 'Body Mass Index', 365, 'one', [10, 80]], ['lean', 'Lean Body Mass', 365, 'mass', [20, 250]],
+  ['steps', 'Steps', 10, 'sum', [0, 100000]], ['active', 'Active Calories', 10, 'sum', [0, 20000]], ['flights', 'Flights Climbed', 10, 'sum', [0, 2000]], ['rhr', 'Resting Heart Rate', 30, 'one', [25, 150]],
+];
+export const SLEEP_DAYS = 30;
+const BY_KEY = Object.fromEntries(KINDS.map(([key, , , how, range]) => [key, { how, range }]));
+const LIMIT = 60000;
+const HEAD = new RegExp(`^\\s*\\[(${Object.keys(BY_KEY).join('|')}|sleep)(?: ([a-z%]+))?\\]\\s*$`, 'i');
+const COLS = { quantity: [/^dates$/, /^(values|lb|kg|%)$/, /^unit$/, /^source$/], sleep: [/^starts$/, /^ends$/, /^stages$/] };
 /** Turns matching lists into one line per sample. Lists of different lengths can't be paired, so they are reported. */
 function pairLists(text) {
   const out = []; const lists = {}; const problems = []; let into = out;
   for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*\[(weight|fat|sleep)(?: ([a-z%]+))?\]\s*$/i.exec(line);
-    if (!m) { if (line.trim()) into.push(line.trim()); continue; }
-    const kind = m[1].toLowerCase(); const part = (m[2] || '').toLowerCase(); const at = LISTS[kind].findIndex((p) => new RegExp(`^(${p})$`).test(part));
-    if (kind !== 'fat' ? !part : !part && !lists.fat) { into = out; out.push(`[${kind}]`); } else { lists[kind] ||= { cols: [] }; into = at < 0 ? [] : (lists[kind].cols[at] = []); if (/^(lb|kg)$/.test(part)) lists[kind].unit = part; }
+    const m = HEAD.exec(line); if (!m) { if (line.trim()) into.push(line.trim()); continue; }
+    const kind = m[1].toLowerCase(); let part = (m[2] || '').toLowerCase(); if (kind === 'fat' && !part && lists.fat) part = '%'; // the first version of the text left this one bare
+    if (!part) { into = out; out.push(`[${kind}]`); continue; }
+    lists[kind] ||= { cols: [] }; const at = COLS[kind === 'sleep' ? 'sleep' : 'quantity'].findIndex((re) => re.test(part)); into = at < 0 ? [] : (lists[kind].cols[at] = []); if (/^(lb|kg)$/.test(part)) lists[kind].unit = part;
   }
   for (const [kind, { cols, unit }] of Object.entries(lists)) {
-    const n = cols[0]?.length || 0; const full = LISTS[kind].map((_, i) => cols[i] || []);
+    const n = cols[0]?.length || 0; const need = kind === 'sleep' ? 3 : 2; const full = Array.from({ length: need }, (_, i) => cols[i] || []);
     if (full.some((c) => c.length !== n)) { problems.push(`The ${kind} lists have different lengths`); continue; }
-    out.push(`[${kind}]`); for (let i = 0; i < n; i += 1) out.push([...full.map((c) => c[i]), unit || ''].join('|'));
+    // Units and sources only help. One unit for everything is fine; a source list that doesn't line up is left out.
+    const units = cols[2] || []; const same = units.length && units.every((x) => x === units[0]) ? units[0] : ''; const from = cols[3]?.length === n ? cols[3] : [];
+    out.push(`[${kind}]`); for (let i = 0; i < n; i += 1) out.push([...full.map((c) => c[i].replaceAll('|', ' ')), ...(kind === 'sleep' ? [] : [unit || (units.length === n ? units[i] : same), (from[i] || '').replaceAll('|', ' ')])].join('|'));
   }
   return { lines: out, problems };
 }
 export function parsePhone(text) {
-  const days = {}; const readings = { weight: [], fat: [] }; const segments = []; const paired = pairLists(String(text)); const problems = new Set(paired.problems); let section = null; let count = 0; let skipped = paired.problems.length;
+  const days = {}; const readings = {}; const totals = {}; const segments = []; const paired = pairLists(String(text)); const problems = new Set(paired.problems); let section = null; let count = 0; let skipped = paired.problems.length;
   const skip = (why) => { skipped += 1; problems.add(why); };
   for (const line of paired.lines) {
     const head = /^\[(\w+)\]$/.exec(line); if (head) { section = head[1].toLowerCase(); continue; }
     count += 1; if (count > LIMIT) throw new Error('That is too many samples for one upload.');
-    const cells = line.split('|').map((c) => c.trim());
+    const cells = line.split('|').map((c) => c.trim()); const kind = BY_KEY[section];
     if (section === 'sleep') {
       const s = parseTimestamp(cells[0]); const e = parseTimestamp(cells[1]);
       if (!s?.instant || !e?.instant || e.instant <= s.instant) skip('Sleep times not understood'); else segments.push({ s, e, value: (cells[2] || '').toLowerCase() });
-    } else if (section === 'weight' || section === 'fat') {
-      const when = parseTimestamp(cells[0]); const m = /^(-?\d+(?:[.,]\d+)?)\s*([a-z%]*)$/i.exec(cells[1] || ''); if (!when || !m) { skip(`A ${section} line was not understood`); continue; }
+    } else if (kind) {
+      let raw = cells[1] || ''; if (/^\d{1,3}(,\d{3})+(\.\d+)?\b/.test(raw) && kind.how === 'sum') raw = raw.replaceAll(',', '');
+      const when = parseTimestamp(cells[0]); const m = /^(-?\d+(?:[.,]\d+)?)\s*([a-z%/]*)$/i.exec(raw); if (!when || !m) { skip(`A ${section} line was not understood`); continue; }
       let v = Number(m[1].replace(',', '.')); const unit = (m[2] || cells[2] || '').toLowerCase();
-      if (section === 'weight') { if (/^(lb|lbs|pounds?)$/.test(unit)) v *= KG_PER_LB; else if (!/^(kg|kilograms?)$/.test(unit)) { skip('Weight needs lb or kg'); continue; } }
-      else if (v > 0 && v < 1) v *= 100; // nobody has under 1% body fat, so this is a fraction
-      if (v < RANGE[section][0] || v > RANGE[section][1]) { skip(`A ${section} value was out of range`); continue; }
-      readings[section].push({ date: when.date, time: when.time || '12:00:00', value: Number(v.toFixed(2)) });
-    } else skip('Lines before [weight], [fat] or [sleep]');
+      if (kind.how === 'mass') { if (/^(lb|lbs|pounds?)$/.test(unit)) v *= KG_PER_LB; else if (!/^(kg|kilograms?)$/.test(unit)) { skip(`${section === 'weight' ? 'Weight' : 'Lean mass'} needs lb or kg`); continue; } }
+      else if (section === 'fat' && v > 0 && v < 1) v *= 100; // nobody has under 1% body fat, so this is a fraction
+      else if (section === 'active' && unit === 'kj') v /= 4.184;
+      if (v < kind.range[0] || v > kind.range[1]) { skip(`A ${section} value was out of range`); continue; }
+      if (kind.how === 'sum') { const by = ((totals[section] ||= {})[when.date] ||= {}); const from = cells[3] || ''; by[from] = (by[from] || 0) + v; } else (readings[section] ||= []).push({ date: when.date, time: when.time || '12:00:00', value: Number(v.toFixed(2)) });
+    } else skip('Lines before the first heading');
   }
   const day = (d) => (days[d] ||= {});
   // One number a day: the first morning reading, or the first of the day.
@@ -50,7 +61,9 @@ export function parsePhone(text) {
     if (had === undefined || (morning && !had)) { d[kind] = r.value; d[`_${kind}`] = morning; }
   }
   for (const n of nights(segments)) { const d = day(n.date); if (!(d.sleep >= n.sleep)) Object.assign(d, { sleep: n.sleep, deep: n.deep, rem: n.rem }); }
-  for (const d of Object.values(days)) { delete d._weight; delete d._fat; }
+  // A watch and a phone both count the same steps, so a day is the biggest single count, never the two added up.
+  for (const [kind, dates] of Object.entries(totals)) for (const [date, by] of Object.entries(dates)) day(date)[kind] = Math.round(Math.max(...Object.values(by)));
+  for (const d of Object.values(days)) for (const k of Object.keys(readings)) delete d[`_${k}`];
   return { days, skipped, problems: [...problems].slice(0, 5) };
 }
 

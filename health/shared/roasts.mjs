@@ -4,10 +4,10 @@
 import { addDays, daysBetween } from './dates.mjs';
 import * as U from './units.mjs';
 import { rolling } from './analytics.mjs';
-import { bodyNow } from './facts.mjs';
+import { bodyNow, series } from './facts.mjs';
 
 export function roastFacts({ runs, days, race, today, units = 'imperial' }) {
-  const u = units; const b = bodyNow(days, today); const run = runs[0]; const w7 = rolling(runs, today, 7); const prev = rolling(runs, addDays(today, -7), 7); const long = rolling(runs, today, 56).longest;
+  const u = units; const b = bodyNow(days, today); const [age, muscle] = ['age', 'muscle'].map((k) => series(days, k).at(-1)); const steps = series(days, 'steps').filter((s) => s.date < today).at(-1); const run = runs[0]; const w7 = rolling(runs, today, 7); const prev = rolling(runs, addDays(today, -7), 7); const long = rolling(runs, today, 56).longest;
   const pace = run?.moving ? run.moving / run.distance : null; const goal = race.goalSeconds / race.distance; const gap = run ? daysBetween(run.date, today) : null; const left = daysBetween(today, race.date); const per = U.metersPer(u);
   return {
     left: left > 0 ? left : null, weeks: left > 13 ? Math.floor(left / 7) : null, goal: U.fmtDuration(race.goalSeconds), goalPace: U.fmtPace(goal, u), unit: u === 'metric' ? 'kilometer' : 'mile',
@@ -17,7 +17,7 @@ export function roastFacts({ runs, days, race, today, units = 'imperial' }) {
     paused: run?.elapsed - run?.moving > 180 ? U.fmtDuration(run.elapsed - run.moving) : null, hr: run?.hr > 150 ? Math.round(run.hr) : null,
     week: w7.count ? U.fmtDist(w7.distance, u) : null, count: w7.count || null, none: runs.length && !w7.count ? 1 : null, down: w7.count && prev.distance > w7.distance * 1.25 ? U.fmtDist(prev.distance - w7.distance, u) : null, up: prev.count && w7.distance > prev.distance * 1.2 ? 1 : null,
     longest: long ? U.fmtDist(long, u) : null, rest: long && long < race.distance * 0.8 ? U.fmtDist(race.distance - long, u) : null, empty: runs.length ? null : 1,
-    weight: b.weight ? U.fmtMass(b.weight, u, 0) : null, gained: b.month > 0.45 ? U.fmtMass(b.month, u) : null, lost: b.month < -0.45 ? U.fmtMass(-b.month, u) : null, flat: b.month !== null && Math.abs(b.month) <= 0.45 ? 1 : null, fat: b.fat ? `${b.fat.toFixed(0)}%` : null, hiding: b.weighed && daysBetween(b.weighed, today) > 7 ? daysBetween(b.weighed, today) : null,
+    weight: b.weight ? U.fmtMass(b.weight, u, 0) : null, gained: b.month > 0.45 ? U.fmtMass(b.month, u) : null, lost: b.month < -0.45 ? U.fmtMass(-b.month, u) : null, flat: b.month !== null && Math.abs(b.month) <= 0.45 ? 1 : null, fat: b.fat ? `${b.fat.toFixed(0)}%` : null, steps: steps && steps.date === addDays(today, -1) ? steps.value.toLocaleString('en-US') : null, lazy: steps && steps.date === addDays(today, -1) && steps.value < 6000 ? steps.value.toLocaleString('en-US') : null, bodyAge: age ? String(Math.round(age.value)) : null, muscle: muscle ? U.fmtMass(muscle.value, u, 0) : null, hiding: b.weighed && daysBetween(b.weighed, today) > 7 ? daysBetween(b.weighed, today) : null,
     sleep: b.sleep ? U.fmtHours(b.sleep.value) : null, tired: b.sleep && b.sleep.value < 390 ? U.fmtHours(b.sleep.value) : null, rested: b.sleep && b.sleep.value >= 480 ? U.fmtHours(b.sleep.value) : null,
   };
 }
@@ -82,6 +82,12 @@ export const LINES = [
   ['longest', (f) => `${f.longest} is your longest lately. The marathon calls that “the parking lot.”`],
   ['rest', (f) => `There’s ${f.rest} of that course you’ve never met. Bring snacks. Bring a priest.`],
   // The body
+  ['steps', (f) => `${f.steps} steps yesterday. How many were toward the fridge?`],
+  ['lazy', (f) => `${f.lazy} steps yesterday. My houseplant wants a rematch.`],
+  ['bodyAge', (f) => `Metabolic age ${f.bodyAge}. Your liver gets the senior discount.`],
+  ['bodyAge pace', (f) => `Metabolic age ${f.bodyAge}. At ${f.pace}, I’d have guessed fossil.`],
+  ['muscle', (f) => `${f.muscle} of muscle. Where? I’ve looked.`],
+  ['muscle pace', (f) => `${f.muscle} of muscle and it all voted for ${f.pace}.`],
   ['weight', (f) => `${f.weight}. Gravity has a favorite.`],
   ['weight', (f) => `${f.weight}. At least six of that is mustache.`],
   ['weight pace', (f) => `${f.weight} at ${f.pace}. That’s not a run. That’s weather moving in.`],

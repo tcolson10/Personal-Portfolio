@@ -125,9 +125,9 @@ test('seven-day limit: old copies are hidden, then deleted even when Strava is d
 
 test('phone: uploads repeat safely, the key can only add, and it can be replaced', async () => {
   const { cookie } = await signIn(); const token = await phoneKey(cookie); const text = '[weight dates]\n2026-12-28T06:30:00-07:00\n[weight lb]\n180\n[sleep starts]\n2026-12-27T22:00:00-07:00\n[sleep ends]\n2026-12-28T06:00:00-07:00\n[sleep stages]\nCore\n';
-  assert.deepEqual(await (await upload(token, text)).json(), { weights: 1, nights: 1, skipped: 0, problems: [] }); await upload(token, text); await upload(token, '[sleep]\n2026-12-28T02:00:00-07:00 | 2026-12-28T06:00:00-07:00 | Core');
+  assert.deepEqual(await (await upload(token, text)).json(), { weights: 1, nights: 1, skipped: 0, problems: [], message: 'Got 1 weigh-in, 1 night of sleep, no days of steps.' }); await upload(token, text); await upload(token, '[sleep]\n2026-12-28T02:00:00-07:00 | 2026-12-28T06:00:00-07:00 | Core');
   const d = await home(cookie); assert.deepEqual(Object.keys(d.days), ['2026-12-28']); assert.equal(d.days['2026-12-28'].sleep, 480, 'half a night never replaces a whole one'); assert.ok(d.phone.on && d.phone.last); assert.ok(!JSON.stringify(d).includes(token)); assert.ok(!JSON.stringify(await db.list('health_phones')).includes(token));
-  assert.equal((await send('GET', '/api/health/home', { headers: { authorization: `Bearer ${token}` } })).status, 401); assert.equal((await upload('thp_' + 'x'.repeat(43), text)).status, 401); assert.equal((await upload(token, '')).status, 400); assert.equal((await upload(token, 'x'.repeat(2.1e6))).status, 413);
+  assert.equal((await send('GET', '/api/health/home', { headers: { authorization: `Bearer ${token}` } })).status, 401); assert.equal((await upload('thp_' + 'x'.repeat(43), text)).status, 401); assert.equal((await upload(token, '')).status, 400); assert.equal((await upload(token, 'x'.repeat(4.3e6))).status, 413);
   const next = await phoneKey(cookie); assert.equal((await upload(token, text)).status, 401); assert.equal((await upload(next, text)).status, 200); await send('DELETE', '/api/health/phone', { cookie }); assert.equal((await upload(next, text)).status, 401);
 });
 test('phone: a bad upload tells the owner what was skipped', async () => { const { cookie } = await signIn(); const token = await phoneKey(cookie); assert.equal((await upload(token, '[weight dates]\n2026-12-28\n2026-12-27\n[weight lb]\n180')).status, 200); assert.match((await home(cookie)).phone.result.problems[0], /different lengths/); });
@@ -173,4 +173,13 @@ test('fastest times: read once, kept across syncs, dropped when the run changes,
   fake.list[0] = act(1, { distance: 5200, best_efforts }); await hook({ object_id: 1, aspect_type: 'update' }); assert.deepEqual((await of('1')).best, { k5: 1500 });
   const m = await db.get(`health/${OWNER}/runs/2026-12`); m.runs[1].bestAt = Date.now() - 6.1 * DAY; await db.set(`health/${OWNER}/runs/2026-12`, m); fake.fail = () => fake.J({}, 500); await cron(); assert.equal((await db.get(`health/${OWNER}/runs/2026-12`)).runs[1].best, undefined);
   fake.fail = () => fake.J({}, 429); assert.equal((await read()).error, 'rate_limited'); assert.equal((await home(cookie)).runs.length, 3, 'a limit changes nothing');
+});
+test('a renpho export adds to what the phone sent, and only the owner can send one', async () => {
+  const text = 'Date,Time,Weight(kg),Body Fat(%),Muscle Mass(kg),Metabolic Age\n2026.12.28,06:40:10,80.0,20.1,60.5,36\n'; assert.equal((await send('POST', '/api/health/body/file', { body: { text } })).status, 401);
+  const { cookie } = await signIn(); await upload(await phoneKey(cookie), '[sleep]\n2026-12-27T22:00:00-07:00 | 2026-12-28T05:00:00-07:00 | Core'); const go = (t) => send('POST', '/api/health/body/file', { cookie, body: { text: t } });
+  assert.deepEqual(await (await go(text)).json(), { days: 1, skipped: 0 }); await go(text); const d = (await home(cookie)).days['2026-12-28']; assert.equal(d.sleep, 420); assert.equal(d.muscle, 60.5); assert.equal(d.age, 36); assert.equal((await go('nope')).status, 400); assert.equal(claude.sent.length, 0);
+});
+test('phone: a bare key works, step counts only go up, and a wrong key says so', async () => {
+  const { cookie } = await signIn(); const token = await phoneKey(cookie); const go = (n) => upload(token, `[steps dates]\n2026-12-28\n[steps values]\n${n}`, { authorization: token }); assert.equal((await go(5000)).status, 200); await go(1200); assert.equal((await home(cookie)).days['2026-12-28'].steps, 5000); await go(9000); assert.equal((await home(cookie)).days['2026-12-28'].steps, 9000);
+  const no = await upload('thp_' + 'x'.repeat(43), 'x'); assert.equal(no.status, 401); assert.match((await no.json()).message, /new one/);
 });
