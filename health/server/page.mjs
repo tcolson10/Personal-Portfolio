@@ -5,7 +5,7 @@ const shell = (title, body, extra = '') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1c1230"><title>${esc(title)}</title>
-<link rel="icon" href="${A}/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${A}/icon-180.png"><link rel="manifest" href="${A}/manifest.webmanifest">
+<link rel="icon" href="${A}/face.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${A}/face-180.png"><link rel="manifest" href="${A}/manifest.webmanifest">
 <link rel="stylesheet" href="${A}/app.css">${extra}</head><body>${body}</body></html>`;
 
 export const appPage = () => shell('Trev’s Health', '<div id="app"><p class="boot">Loading Trev’s Health…</p></div><noscript><p class="boot">Trev’s Health needs JavaScript.</p></noscript>', `<script type="module" src="${A}/app.js"></script>`);
@@ -22,7 +22,7 @@ export function signInPage(ctx, code) {
   } else if (canSignIn(ctx.config)) {
     action = `<a class="strava-connect" href="/api/health/strava/connect"><img src="${A}/connect-with-strava.svg" alt="Connect with Strava" height="48"></a><p class="fine">Owner only. Signing in lets this app read the owner’s runs, including private ones, to show them here. It never writes to Strava. Access can be withdrawn and data deleted at any time in Settings. <a href="/health/privacy">Privacy</a></p>`;
   } else action = '<p class="gate-note">Sign-in isn’t available yet.</p>';
-  return shell('Trev’s Health: sign in', `<main class="gate"><div class="gate-card"><img src="${A}/icon.svg" alt="" width="72" height="72"><h1>Trev’s Health</h1><p>Private. One runner, zero mercy.</p>${msg}${action}</div></main>`);
+  return shell('Trev’s Health: sign in', `<main class="gate"><div class="gate-card"><img src="${A}/face.svg" alt="" width="72" height="72"><h1>Trev’s Health</h1><p>Private. One runner, zero mercy.</p>${msg}${action}</div></main>`);
 }
 export const privacyPage = () => shell('Trev’s Health: privacy', `<main class="gate"><article class="gate-card prose"><h1>Privacy</h1>
 <p>Trev’s Health is a private training journal with one user, its owner. No one else can sign in, and nothing in it is shared or sold.</p>

@@ -125,3 +125,9 @@ for (let i = -1; i <= 7; i += 1) { // one lock at a time, each its own length
   const dark = ink(EDGE); const { d } = p; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (lines[i] && (!x || !y || x === W - 1 || y === H - 1 || !d[i - 1] || !d[i + 1] || !d[i - W] || !d[i + W])) d[i] = dark; }
   return p;
 }
+/** Head and shoulders on a sunny tile, for the logo. `square` keeps the corners, for phones that round their own. */
+export function drawFace({ square = false } = {}) {
+  const n = 28; const p = new Pixels(n, n); p.rect(0, 0, n, n, '#ffcf3f'); p.rect(0, 20, n, 8, '#f98d4c'); for (let x = 0; x < n; x += 1) { if (x % 2) p.dot(x, 19, '#f98d4c'); else p.dot(x, 20, '#ffcf3f'); }
+  p.stamp(drawTrev(), -16, -11); if (!square) for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) for (const [a, b] of [[x, y], [n - 1 - x, y], [x, n - 1 - y], [n - 1 - x, n - 1 - y]]) p.d[b * n + a] = 0;
+  return p;
+}
