@@ -10,6 +10,7 @@ import { parsePhone } from '../shared/phone.mjs';
 import { build, COACH, drawFallen, drawLogo, drawRunner, drawTrev, FRIENDS } from '../shared/trev.mjs';
 import { drawCoach } from '../shared/coach.mjs';
 import * as G from '../shared/game.mjs';
+import { bigStep, stampBigfoot } from '../shared/scenes.mjs';
 import { PLACES } from '../shared/places.mjs';
 import { buildWorld, climb, DAY, drawMap, drawName, drawWorld, finishAt, NIGHT, PLACE_LENGTH } from '../shared/world.mjs';
 import { ink, Pixels } from '../shared/pixels.mjs';
@@ -124,9 +125,15 @@ test('every place paints the whole screen, day and night, and every sign and nam
 });
 const meet = (kind) => { const g = G.newGame(PLACES.findIndex((v) => v.guest === kind) * PLACE_LENGTH, () => 0); play(g, 20, () => { if (g.guest && g.guest.x < 172 && !g.scene && !g.guest.mad) G.punch(g); }); return g; };
 const world = buildWorld(NIGHT); const film = (g, seconds) => play(g, seconds, () => { if (Math.floor(g.time * 60) % 6 === 0) for (const [w, h] of [[280, 123], [119, 171]]) assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole in ${g.scene?.kind}`); });
-test('game: punching an alien means a minute in space, then home', () => {
-  const g = G.newGame(PLACES.findIndex((v) => v.guest === 'alien') * PLACE_LENGTH, () => 0); let took = 0; for (let i = 0; i < 60 * 20 && !g.scene; i += 1) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } assert.equal(g.scene.kind, 'abduct'); const from = g.x; film(g, 6); assert.equal(g.scene.kind, 'space');
-  while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 45 && took < 66, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
+test('game: punching an alien means tests on the ship, half a minute in space, then home', () => {
+  const g = G.newGame(PLACES.findIndex((v) => v.guest === 'alien') * PLACE_LENGTH, () => 0); let took = 0; for (let i = 0; i < 60 * 20 && !g.scene; i += 1) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } assert.equal(g.scene.kind, 'abduct'); const from = g.x; film(g, 6); assert.equal(g.scene.kind, 'lab'); G.jump(g); G.punch(g); assert.equal(g.scene.kind, 'lab', 'no way off the table'); assert.ok(film(g, 16).includes('tested')); assert.equal(g.scene.kind, 'space');
+  while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 20 && took < 33, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
+});
+test('game: Bigfoot’s planted foot stays put, and aliens turn up more than he does', () => {
+  // Find the lowest foot pixels frame to frame while he walks: on the ground they must not slide.
+  const feet = (x) => { const p = new Pixels(200, 110); stampBigfoot(p, x, 100, { step: bigStep(x) }); const row = 98 * 200; const xs = []; for (let i = 0; i < 200; i += 1) if (p.d[row + i]) xs.push(i); return xs; };
+  for (let x = 60; x < 112; x += 1) { const next = new Set(feet(x + 1).flatMap((v) => [v - 1, v, v + 1])); const now = feet(x); assert.ok(now.length, `floating at ${x}`); assert.ok(now.filter((v) => next.has(v)).length >= Math.min(4, now.length), `sliding at ${x}`); }
+  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const seen = { alien: 0, bigfoot: 0 }; for (let i = 0; i < 40; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) seen[g.guest.kind] = (seen[g.guest.kind] || 0) + 1; was = g.guest; }); } assert.ok(seen.alien > seen.bigfoot * 1.4 && seen.alien < 40 * 2, JSON.stringify(seen));
 });
 test('game: Bigfoot comes back half a minute later, and it ends the game', () => {
   const g = meet('bigfoot'); assert.ok(g.grudge > 0 && !g.scene); let t = 0; while (!g.scene && t < 40) { play(g, 0.1); t += 0.1; } assert.equal(g.scene.kind, 'grab'); const seen = film(g, 19); assert.ok(seen.includes('eaten')); assert.equal(g.scene.kind, 'over'); G.jump(g); assert.equal(g.scene, null); assert.equal(g.x, 40); assert.equal(g.grudge, 0);
@@ -136,7 +143,7 @@ test('game: punch Coach and he catches up, and the black eyes last a while', () 
   const g = meet('coach'); assert.equal(g.scene?.kind || (g.bruised ? 'after' : g.payback ? 'soon' : ''), 'after'); const h = G.newGame(PLACES.findIndex((v) => v.guest === 'coach') * PLACE_LENGTH, () => 0); let t = 0; while (h.scene?.kind !== 'beat' && t < 30) { if (h.guest && h.guest.x < 172 && !h.guest.mad) G.punch(h); film(h, 0.05); t += 0.05; } assert.equal(h.scene.kind, 'beat'); assert.ok(film(h, 7).includes('beaten')); assert.ok(h.bruised > 20); play(h, 26); assert.equal(h.bruised, 0);
 });
 test('game: strangers are rare, and snack after snack shows on him', () => {
-  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) met += 1; was = g.guest; }); } assert.ok(met >= 3 && met <= 20, `${met} in six trips`);
+  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) met += 1; was = g.guest; }); } assert.ok(met >= 3 && met <= 24, `${met} in six trips`);
   const g = G.newGame(40, () => 0.99); film(g, 1); let top = 0; play(g, 60, () => { if (g.snack && g.snack.x < 158) G.jump(g); top = Math.max(top, g.fat); }); assert.ok(top > 5, `${top}`); film(g, 3); const caught = g.row; assert.ok(caught > 4); play(g, 20); assert.equal(g.row, 0, 'a miss breaks the run'); 
 });
 test('records: Strava’s best inside a run wins, a whole run of that length counts, and the rest stay empty', () => {

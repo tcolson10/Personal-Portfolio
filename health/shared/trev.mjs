@@ -73,7 +73,7 @@ function footAt(phase) { const q = (((phase % 1) + 1) % 1) * 8; const i = Math.f
  * A jump is posed by `air`, 0 at take-off to 1 at landing. `squash` (0 to 1) is the landing.
  */
 export const drawTrev = (pose) => drawRunner(TREV, pose);
-export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '', blink = false, air = 0.4, squash = 0, punch = 0, only = '', lose = '', bruised = false } = {}) {
+export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '', blink = false, air = 0.4, squash = 0, punch = 0, only = '', lose = '', bruised = false, shaved = false } = {}) {
   const { TANK, SHOES, SHORTS, SHORTS2, HAIR, style, thick } = who; const me = who === TREV; const fat = thick * 0.4 + Math.max(0, belly - 6) * 0.14; const big = clamp((belly - 2) / 14, 0, 1); const SK = who.skin || SKIN; const SK2 = who.skin2 || SKIN2;
   const p = new Pixels(W, H); const lines = new Uint8Array(W * H); const f = ((frame % FRAMES) + FRAMES) % FRAMES; const phase = f / FRAMES; const run = mode === 'run'; const jump = mode === 'jump'; const flex = mode === 'flex'; const still = !run && !jump;
   // Each part gets a soft line in its own colour. Wherever that line ends up on the outside, it turns dark.
@@ -133,7 +133,7 @@ for (let i = -1; i <= 7; i += 1) { // one lock at a time, each its own length
     });
     if (style === 'mop') part(HAIR.line, (q) => { const swing = run ? (Math.sin(TAU * 2 * (phase - 0.32)) > 0.3 ? 1 : 0) : jump && air > 0.4 ? 1 : 0; q.art(NAPE, x, y + 8, HAIR, (j) => (j > 8 ? -swing : 0)); });
     if (me && belly > 7) part(SK[2], (q) => { q.oval(x + 13, y + 18.5, 5 + big * 1.5, 1.8 + big * 1.4, SK[1]); q.oval(x + 13.5, y + 18, 4.5 + big * 1.5, 1.2 + big * 1.2, SK[0]); }); // chins, plural
-    part(SK[2], (q) => { const set = { ...(run && !mood ? (f % 6 < 3 ? MOOD.effort : {}) : MOOD[mood] || {}), ...(blink ? BLINK : {}) }; if (who.lashes && !['sad', 'dizzy'].includes(mood)) { set[2] = 'sSSSSBBSSSBBSS.'; set[3] = 'sSSSSSSSSSSSSS.'; } const shave = (row) => { let t = row; if (!who.stache) t = t.replace(/[Mm]/g, 'S'); if (!who.beard) t = t.replace(/b/g, 's'); return t; }; q.art(FACE.map((r, i) => shave(set[i] || r)), x + 6, y + 7, { ...PAINT, ...who.face, B: HAIR.d }); if (who.lashes && !blink && mood !== 'dizzy') for (const i of [11, 16]) q.dot(x + i - 1, y + 11, PAINT.E); });
+    part(SK[2], (q) => { const set = { ...(run && !mood ? (f % 6 < 3 ? MOOD.effort : {}) : MOOD[mood] || {}), ...(blink ? BLINK : {}) }; if (who.lashes && !['sad', 'dizzy'].includes(mood)) { set[2] = 'sSSSSBBSSSBBSS.'; set[3] = 'sSSSSSSSSSSSSS.'; } const shave = (row) => { let t = row; if (!who.stache || shaved) t = t.replace(/[Mm]/g, 'S'); if (!who.beard) t = t.replace(/b/g, 's'); return t; }; q.art(FACE.map((r, i) => shave(set[i] || r)), x + 6, y + 7, { ...PAINT, ...who.face, B: HAIR.d }); if (who.lashes && !blink && mood !== 'dizzy') for (const i of [11, 16]) q.dot(x + i - 1, y + 11, PAINT.E); });
     // Ear, with a sideburn in front.
     const ear = () => p.art(['.SS.', 'SsSS', 'SssS', '.sS.'], x + 4, y + 11, { S: SK[0], s: SK[1] }); if (style === 'long') for (let j = 9; j < 19; j += 1) p.rect(x + 4, y + j, [4, 4, 4, 3, 3, 3, 2, 2, 2, 1][j - 9], 1, j % 4 ? HAIR.b : HAIR.l);
     else ear(); if (style !== 'long' && style !== 'bald') p.art(['bbbd', '.bbd', '..bd', '..bb', '...d'], x + 5, y + 9, HAIR);

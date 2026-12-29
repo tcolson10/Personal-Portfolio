@@ -30,7 +30,7 @@ export function World({ hit = 0, done = false, onEvent, children }) {
   });
   const { snack, punch } = score;
   return <div className="game">
-    <section className={`poster${scene === 'space' || scene === 'cave' || scene === 'over' ? ' elsewhere' : ''}${playing ? ' playing' : ''}`}><canvas ref={ref} className="pix world" role="img" aria-label="Pixel-art Trev, with messy brown waves, a black headband, a mustache, a black cutoff and green shorts, running toward Ogden past friends named Lexi, Cody and Colsbag. Now and then an alien, Bigfoot or Coach steps out of the woods." />
+    <section className={`poster${['space', 'lab', 'cave'].includes(scene) || scene === 'over' ? ' elsewhere' : ''}${playing ? ' playing' : ''}`}><canvas ref={ref} className="pix world" role="img" aria-label="Pixel-art Trev, with messy brown waves, a black headband, a mustache, a black cutoff and green shorts, running toward Ogden past friends named Lexi, Cody and Colsbag. Now and then an alien, Bigfoot or Coach steps out of the woods." />
       {live && <div ref={field} className="arcade" tabIndex={0} role="application" aria-label="Running game. Left and right arrows change speed, up jumps, space punches." onPointerDown={(e) => { if (!e.button) act('jump'); }} onKeyDown={key(true)} onKeyUp={key(false)} onBlur={() => G.letGo(g.current)} />}
       {children}
       {scene === 'over' && <div className="over" role="alert"><b>Game over</b><p>Don’t mess with Bigfoot.</p><small>Press space or tap to run again</small></div>}
