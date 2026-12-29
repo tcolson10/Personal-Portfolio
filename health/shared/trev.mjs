@@ -97,15 +97,15 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
   const hand = (q, a, b, skin, shape = FIST) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; q.art(shape, b[0] + ((b[0] - a[0]) / d) * 1.6 - 2, b[1] + ((b[1] - a[1]) / d) * 1.6 - 2, { a: skin[0], b: skin[1], c: skin[2] }); };
   const breath = still && phase >= 0.5 ? 1 : 0; const sad = mood === 'sad';
   const bob = run ? Math.round(1.2 * Math.cos(TAU * 2 * (phase - 0.17))) : 0; const down = Math.round(squash * 4);
-  const hip = [CX, FEET - 17 - who.leg + bob + down]; const lean = run ? (sad ? 4 : 3) : jump ? 2 : 0; const neck = [CX + lean, hip[1] - 14 - who.back + breath + Math.round(squash * 1.5)]; const wide = 5 + thick + Math.min(6, Math.max(0, belly)) * 0.25 + Math.max(0, belly - 6) * 0.12 - cut * 0.5; const guns = me ? muscle * 1.3 - 0.45 : 0;
+  const hip = [CX, FEET - 17 - who.leg + bob + down]; const lean = run ? (sad ? 4 : 3) : jump ? 2 : 0; const neck = [CX + lean, hip[1] - 14 - who.back + breath + Math.round(squash * 1.5)]; const wide = 5 + thick + Math.min(6, Math.max(0, belly)) * 0.25 + Math.max(0, belly - 6) * 0.12 - cut * 0.4 + (me ? muscle * 0.9 - 0.4 : 0); const guns = me ? muscle * 1.1 - 0.4 : 0;
 
   const leg = (far) => {
     const cloth = far ? SHORTS2 : SHORTS; const skin = who.pants ? cloth : far ? SK2 : SK; const root = [hip[0] + (far ? 1.5 : -1), hip[1]]; let foot;
     if (run) { const s = footAt(phase + (far ? 0.5 : 0)); foot = { x: CX + s.x, y: FEET - 3 - s.up, shoe: s.shoe }; } else if (jump) { const tuck = Math.sin(clamp(air, 0, 1) * Math.PI); foot = far ? { x: CX - 10, y: FEET - 6 - tuck * 5, shoe: 'down' } : { x: CX + mix(5, 9, tuck), y: FEET - 4 - tuck * 4, shoe: air > 0.7 ? 'flat' : 'up' }; } else foot = { x: CX + (far ? 4 : -4), y: FEET - 3, shoe: 'flat' };
     const l = still ? Math.hypot(foot.x - root[0], foot.y - root[1]) / 2 + 0.12 + squash : 8 + who.leg * 0.5; const j = knee(root, [foot.x, foot.y], l); const [x, y] = j.end; const at = (k) => [mix(x, j.mid[0], k), mix(y, j.mid[1], k)];
-    part(skin[2], (q) => { q.limb(...root, ...j.mid, 3.4 + fat + Math.max(0, guns) * 0.6, 2.7 + fat, skin[0], skin[1]); q.limb(...j.mid, x, y, 2.7 + fat, 1.9, skin[0], skin[1]); q.limb(...at(0.12), x, y, 2, 2, far ? '#d5cbd2' : '#ffffff', far ? '#b5a9ba' : '#ddd3e2'); });
+    part(skin[2], (q) => { q.limb(...root, ...j.mid, 3.4 + fat + guns * 0.8, 2.7 + fat + guns * 0.5, skin[0], skin[1]); q.limb(...j.mid, x, y, 2.7 + fat + guns * 0.5, 1.9 + guns * 0.2, skin[0], skin[1]); q.limb(...at(0.12), x, y, 2, 2, far ? '#d5cbd2' : '#ffffff', far ? '#b5a9ba' : '#ddd3e2'); });
     part(SHOES[4], (q) => q.art(SHOE[foot.shoe], Math.round(x) - 2, Math.round(y), { Y: SHOES[far ? 1 : 0], y: SHOES[far ? 3 : 2], W: far ? '#cfc5d3' : '#ffffff' }));
-    const hem = [mix(root[0], j.mid[0], who.hem || 0.55), mix(root[1], j.mid[1], who.hem || 0.55)]; part(cloth[2], (q) => { q.limb(...root, ...hem, 4.2 + fat, 4 + fat, cloth[0], cloth[1]); });
+    const hem = [mix(root[0], j.mid[0], who.hem || 0.55), mix(root[1], j.mid[1], who.hem || 0.55)]; part(cloth[2], (q) => { q.limb(...root, ...hem, 4.2 + fat + guns * 0.8, 4 + fat + guns * 0.7, cloth[0], cloth[1]); });
   };
   const arm = (far) => {
     const skin = far ? SK2 : SK; const cover = who.sleeves ? (far ? [TANK[1], TANK[2], TANK[2]] : TANK) : skin; const root = [neck[0] + (far ? 4 : -3 - big * 2) + thick * (far ? 0.6 : -0.6), neck[1] + 4]; let j;
@@ -113,12 +113,12 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
       const k = punch < 0.3 ? punch / 0.3 : 1 - (punch - 0.3) / 0.7; const to = [root[0] + 4 + k * 13, root[1] - 1]; part(skin[2], (q) => q.limb(...root, ...to, 2.6, 1.8, skin[0], skin[1])); part('#6e1620', (q) => q.art(GLOVE, to[0] - 1, to[1] - 5, { r: '#f0413a', d: '#b3202b', w: '#ffffff' })); return;
     }
     if (run) { const c = Math.cos(TAU * (phase + (far ? 0.5 : 0))); j = reach(root, sad ? -8 - c * 24 : -14 - big * 24 - c * (46 - big * 16), sad ? 50 : 98 - big * 34 - c * 14); } else if (jump) j = far ? reach(root, mix(105, 140, Math.sin(clamp(air * 1.4, 0, 1) * Math.PI * 0.5)), 6, 9, 8) : reach(root, mix(-62, -30, air), 70); else j = reach(root, far ? 8 : -10 - squash * 20, far ? 12 : 22, 7, 6);
-    part(cover[2], (q) => { q.limb(...root, ...j.mid, 2.6 + fat + guns, 2.2 + fat + guns * 0.6, cover[0], cover[1]); q.limb(...j.mid, ...j.end, 2.2 + fat + guns * 0.5, who.sleeves ? 2 : 1.2, cover[0], cover[1]); if (!far && me) { const w = [mix(j.mid[0], j.end[0], 0.7), mix(j.mid[1], j.end[1], 0.7)]; q.limb(...w, ...w, 1.7, 1.7, BAND[1]); q.dot(...w, '#7ff0cf'); } hand(q, j.mid, j.end, skin, jump && far ? OPEN : FIST); });
+    part(cover[2], (q) => { q.limb(...root, ...j.mid, 2.6 + fat + guns * 0.9, 2.2 + fat + guns * 0.7, cover[0], cover[1]); q.limb(...j.mid, ...j.end, 2.2 + fat + guns * 0.7, who.sleeves ? 2 : 1.3 + guns * 0.3, cover[0], cover[1]); if (!far && me) { const w = [mix(j.mid[0], j.end[0], 0.7), mix(j.mid[1], j.end[1], 0.7)]; q.limb(...w, ...w, 1.7, 1.7, BAND[1]); q.dot(...w, '#7ff0cf'); } hand(q, j.mid, j.end, skin, jump && far ? OPEN : FIST); });
   };
   // The gut. It hangs low, swings a beat behind his feet, and wins its argument with the shirt.
   const paunch = () => {
     const beat = run ? Math.cos(TAU * 2 * (phase - 0.36)) : jump ? mix(-1, 1, air) : breath ? 0.4 : -0.2; const r = Math.min(5 + big * 7, 1.6 + belly * 1.25); const rx = r * (1.02 + 0.07 * beat * big + squash * 0.16); const ry = r * (0.94 - 0.07 * beat * big - squash * 0.14);
-    const cx = flex ? hip[0] + 1 : hip[0] + lean * 0.4 + wide - r * 0.38; const cy = hip[1] - r * 0.42 + beat * big * 1.5 + squash * 2; const bare = me && belly > 5; const tuck = (dx) => cy + ry * (0.42 - big * 0.55) + (1 - dx * dx) * 1.6 - dx * 0.8;
+    const cx = hip[0] + lean * 0.4 + wide - r * 0.38; const cy = hip[1] - r * 0.42 + beat * big * 1.5 + squash * 2; const bare = me && belly > 5; const tuck = (dx) => cy + ry * (0.42 - big * 0.55) + (1 - dx * dx) * 1.6 - dx * 0.8;
     if (bare && big > 0.35) part(SK[2], (q) => { const s = 1.6 + big * 2.2; q.oval(hip[0] - wide + 1, hip[1] - 1.5 + beat * big, s, s * 0.8, SK[1]); q.oval(hip[0] - wide + 1.4, hip[1] - 2.2 + beat * big, s * 0.7, s * 0.5, SK[0]); });
     part(bare ? SK[2] : big < 0.25 ? TANK[1] : TANK[2], (q) => { // a small one is just the front of his shirt
       for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) { const dy = (y - cy) / ry; const half = rx * (1 + 0.13 * dy) * Math.sqrt(Math.max(0, 1 - dy * dy)); for (let x = Math.round(cx - half); x <= Math.round(cx + half); x += 1) { const dx = (x - cx) / rx; const dark = dx * 0.5 + dy * 0.85; const line = tuck(dx); if (!bare || y < line - 0.5) q.dot(x, y, dark > 0.5 || (bare && y > line - 1.5) ? TANK[1] : TANK[0]); else if (y < line + 0.5) q.dot(x, y, TANK[2]); else q.dot(x, y, y < line + 1.5 || dark > 0.72 ? SK[1] : SK[0]); } }
@@ -127,28 +127,53 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
       if (bare) { const nx = cx + rx * 0.52; const ny = tuck(0.52) + 2.4 + big * 1.4; q.rect(nx, ny, 1 + Math.round(big), 2, SK[2]); q.dot(nx - 1, ny + 2, '#ffe0c8'); if (big > 0.3) { q.rect(cx - rx * 0.2, ny - 1, 3 + big * 2, 1, '#ffe0c8'); q.dot(nx - 1, ny + 4, HAIR.l); } }
     });
   };
-  // Arms up, facing the mirror. A V from shoulders to waist, and as many abs as he has earned.
-  const shoulder = 7.5 + muscle * 3.2 + thick; const pump = f % 6 > 2 ? 1 : 0;
+  // Arms up, facing the mirror. Every width here comes from the same two numbers, muscle and softness, so he grows all over or not at all.
+  const g = muscle; const soft = clamp(belly / 12, 0, 1); const pump = f % 6 > 2 ? 0.5 : 0; const GLOW = wolf ? '#a8917f' : '#ffe2cb'; const deep = cut > 0.65 ? SK[2] : SK[1];
+  const B = { neck: 2.4 + g * 0.9 + soft * 0.6, sh: 6.8 + g * 2.6 + soft * 1.2, delt: 2.3 + g * 1.1 + soft * 0.5, arm: 1.5 + g * 0.9 + soft, fore: 1.5 + g * 0.8 + soft * 0.7, wrist: 1.1 + g * 0.3 + soft * 0.3, waist: 4.6 + g * 0.6 + soft * 3 - cut * 0.4, hips: 4.8 + g * 0.6 + soft * 2, thigh: 2.5 + g * 0.9 + soft, calf: 1.7 + g * 0.7 + soft * 0.5 };
+  const cx = neck[0]; const top = neck[1] + 1; const rows = hip[1] - top + 3; const shirtless = cut >= ABS;
+  /** Rubs off single pixels that stick out, so curves stay smooth at every size. */
+  const tidy = (q) => { const { d } = q; const off = []; for (let i = W; i < d.length - W; i += 1) if (d[i] && !!d[i - 1] + !!d[i + 1] + !!d[i - W] + !!d[i + W] < 2) off.push(i); off.forEach((i) => { d[i] = 0; }); };
+  const stance = (s) => {
+    const x = cx + s * (B.hips - B.thigh * 0.75); const y = hip[1] + 2; const knee = [x + s * 1.1, y + 6.4]; const foot = [x + s * 1.6, FEET - 3];
+    part(SK[2], (q) => { q.limb(x, y, ...knee, B.thigh, B.calf, SK[0], SK[1]); q.limb(...knee, ...foot, B.calf, 1.7 + g * 0.3, SK[0], SK[1]); q.oval(knee[0] + s * 0.4, knee[1] + 2, B.calf + 0.1, 1.6, SK[0]); tidy(q); q.rect(foot[0] - 1.5, foot[1] - 1, 3, 2, '#ffffff'); });
+    if (cut > 0.4) p.line(knee[0] - s, knee[1] - 2, knee[0] - s * 0.4, knee[1] - 0.6, 1, SK[1]);
+    const shoe = s > 0 ? SHOE.flat : SHOE.flat.map((row) => [...row].reverse().join('')); part(SHOES[4], (q) => q.art(shoe, Math.round(foot[0]) - (s > 0 ? 2 : 5), Math.round(foot[1]), { Y: SHOES[0], y: SHOES[2], W: '#ffffff' }));
+    part(SHORTS[2], (q) => q.limb(x, y, x + s * 0.4, y + 1.8, B.thigh + 0.5, B.thigh + 0.7, SHORTS[0], SHORTS[1]));
+  };
   const curl = (s) => {
-    const [ax, ay] = [neck[0] + s * shoulder, neck[1] + 5]; const el = [ax + s * (10.5 - muscle), ay + 1 - pump]; const to = [el[0] + s * 0.5, el[1] - 11]; const soft = Math.min(2, Math.max(0, belly) * 0.16); const peak = 2.2 + muscle * 2.6 + pump * 0.7; const mid = ax + s * 4;
+    const [ax, ay] = [cx + s * (B.sh - 0.6), top + 3]; const el = [ax + s * 9.5, ay + 0.8 - pump]; const to = [el[0] + s * 0.3, el[1] - 9.5]; const at = (k) => mix(ax, el[0], k); const peak = B.arm + 0.5 + g * 1.2 + pump;
     part(SK[2], (q) => {
-      q.limb(...el, ...to, 2 + muscle * 0.6 + soft * 0.5, 1.3, SK[0], SK[1]); q.oval(el[0] + s * 0.4, el[1] - 4, 1.8 + muscle * 0.9, 2.6, SK[0]); // forearm
-      q.limb(ax, ay, ...el, 2.2 + soft, 2, SK[0], SK[1]); q.oval(mid, ay + 1.6, 3.6, 1.6 + muscle * 1.8 + soft, SK[1]); q.oval(mid, ay - 1.2 - pump, 2.6 + muscle * 0.7, peak, SK[0]); // triceps under, biceps over
-      q.oval(ax - s * 0.5, ay, 2.8 + muscle * 1.3, 3 + muscle * 1.2, SK[0]);
+      q.limb(...el, ...to, B.fore, B.wrist, SK[0], SK[1]); q.oval(el[0] + s * 0.2, el[1] - 2.6, B.fore + 0.1, 2.4, SK[0]); // forearm, thickest by the elbow
+      q.limb(ax, ay, ...el, B.arm, B.fore, SK[0], SK[1]); q.oval(at(0.5), ay + 0.9, 3, B.arm + 0.2 + g * 0.5, SK[1]); q.oval(at(0.54), ay - 0.5, 2.4 + g * 0.4, peak, SK[0]); // triceps under, biceps over
+      q.oval(ax, ay, B.delt, B.delt, SK[0]); tidy(q);
     });
-    if (cut > 0.25) { p.line(ax + s * 2.4, ay - 1.5, ax + s * 2, ay + 2.5, 1, SK[1]); p.line(mid - s * 2, ay + 0.6, mid + s * 3, ay + 0.4, 1, SK[1]); p.rect(mid - (s > 0 ? 1 : 0), ay - peak - pump + 0.6, 2, 1, '#ffe6d2'); p.dot(ax - s, ay - 2, '#ffe6d2'); }
-    if (cut > 0.6) { p.dot(mid + s, ay - 1 - pump, SK[2]); p.dot(mid + s * 2, ay - 2 - pump, SK[2]); p.line(el[0], el[1] - 2, el[0] - s, el[1] - 6, 1, SK[1]); }
-    if (s < 0) { p.rect(to[0] - 2, to[1] + 2, 4, 2, BAND[1]); p.dot(to[0] - 1, to[1] + 2, '#7ff0cf'); } part(SK[2], (q) => q.art(FIST, to[0] - 2, to[1] - 3, { a: SK[0], b: SK[1], c: SK[2] }));
+    if (cut > 0.2) { p.line(at(0.2) + s * B.delt * 0.35, ay - 1, at(0.2) + s * B.delt * 0.2, ay + 1.6, 1, SK[1]); p.line(at(0.36), ay + B.arm * 0.5, at(0.76), ay + B.arm * 0.4, 1, SK[1]); p.rect(at(0.52) - 0.5, ay - peak + 0.6, 2, 1, GLOW); p.dot(ax, ay - B.delt + 1, GLOW); }
+    if (cut > 0.6) p.line(el[0], el[1] - 2, el[0] - s * 0.4, el[1] - 5, 1, SK[1]);
+    if (s < 0) { const w = B.wrist; p.rect(to[0] - w, to[1] + 2, w * 2 + 1, 2, BAND[1]); p.dot(to[0], to[1] + 2, '#7ff0cf'); } part(SK[2], (q) => q.art(FIST, to[0] - 2, to[1] - 3, { a: SK[0], b: SK[1], c: SK[2] }));
+  };
+  // The gut from the front: round, centred, and over the waistband. The shirt gives up partway.
+  const gut = () => {
+    const rx = B.waist + 0.8 + soft * 2.6; const ry = 4.8 + soft * 2.6; const cy = hip[1] - 2.4 + soft + pump; const hem = (dx) => cy + ry * (belly < 5 ? 1.2 : 0.3 - soft * 0.5) + (1 - dx * dx) * 1.2;
+    part(SK[2], (q) => {
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) { const dy = (y - cy) / ry; const w = rx * (1 + 0.08 * dy) * Math.sqrt(Math.max(0, 1 - dy * dy)); for (let x = Math.round(cx - w); x <= Math.round(cx + w); x += 1) { const dx = (x - cx) / rx; const line = hem(dx); const dark = dx * 0.45 + dy * 0.85 > 0.66; if (y < line - 0.5) q.dot(x, y, dx > 0.62 ? TANK[1] : TANK[0]); else if (y < line + 0.5) q.dot(x, y, TANK[2]); else q.dot(x, y, y < line + 1.5 || dark ? SK[1] : SK[0]); } }
+      if (belly >= 5) q.rect(cx - 0.4, cy + ry * 0.45, 1 + Math.round(soft), 1 + Math.round(soft), SK[2]);
+    });
+    for (let y = Math.floor(cy - ry) - 1; y < cy; y += 1) for (let x = 0; x < W; x += 1) { const at = y * W + x; if (p.d[at] === ink(SK[2]) && Math.abs(x - cx) < rx + 2 && lines[at]) { p.d[at] = ink(Math.abs(x - cx) < B.sh - 1.5 && y < cy - ry * 0.4 ? TANK[0] : TANK[2]); } } // his shirt, not a seam
   };
   const front = () => {
-    const top = neck[1] + 1; const rows = hip[1] - top + 2; const waist = 4.6 + Math.max(0, belly) * 0.35 - cut * 0.4; const chest = shoulder - 0.5; const half = (k) => (k < 0.38 ? chest - k * 1.5 : mix(chest - 0.6, waist, ((k - 0.38) / 0.62) ** 0.8)); const cx = neck[0]; const hem = belly > 5 ? 0.62 : cut >= ABS ? 0.44 : 0.98; const at = (k) => top + Math.round(rows * k);
-    part(SK[2], (q) => { q.limb(cx - 5, top + 1, cx + 5, top + 1, 2 + muscle, 2 + muscle, SK[1]); for (let i = 0; i <= rows; i += 1) { const w = half(i / rows); q.rect(cx - w, top + i, w * 2, 1, SK[0]); q.rect(cx - w, top + i, 1.5, 1, SK[1]); q.rect(cx + w - 1.5, top + i, 1.5, 1, SK[1]); } });
-    if (cut >= ABS) { // six of them, in three rows, and the lines that point at them
-      const line = cut > 0.65 ? SK[2] : SK[1]; const a = at(hem) + 1; const b = top + rows + 1; const h = (b - a) / 3; p.rect(cx, a, 1, b - a, line); for (let i = 0; i < 3; i += 1) { const y = Math.round(a + h * i); if (i) p.rect(cx - 3, y, 7, 1, line); p.rect(cx - 2, y + 1, 1, 1, '#ffe0c8'); p.rect(cx + 2, y + 1, 1, 1, '#ffe0c8'); } p.rect(cx - 4, a + 1, 1, b - a - 2, SK[1]); p.rect(cx + 4, a + 1, 1, b - a - 2, SK[1]); if (cut > 0.45) for (const s of [-1, 1]) for (let i = 0; i < 2; i += 1) p.rect(cx + s * (5 + (i ? 0 : 1)) - (s < 0 ? 1 : 0), a + i * 2, 2, 1, SK[1]);
+    // Neck, traps, chest, waist, hips: one smooth line down each side.
+    const line = [[0, B.neck + 1], [0.1, B.sh - 1.6], [0.18, B.sh], [0.42, B.sh - 0.5], [0.8, B.waist], [1, B.hips]]; const half = (k) => { let n = 1; while (n < line.length - 1 && line[n][0] < k) n += 1; const [a, b] = [line[n - 1], line[n]]; const t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); return mix(a[1], b[1], t * t * (3 - 2 * t)); };
+    const row = (k) => top + Math.round(rows * k); const chest = row(shirtless ? 0.36 : 0.42); const pec = B.sh - 2.4; const hem = belly > 5 ? 0.62 : 1;
+    part(SK[2], (q) => { q.rect(cx - B.neck, top - 4, B.neck * 2 + 1, 5, SK[1]); for (let i = 0; i <= rows; i += 1) { const w = half(i / rows); q.rect(cx - w, top + i, w * 2 + 1, 1, SK[0]); q.rect(cx - w, top + i, 1.4, 1, SK[1]); q.rect(cx + w - 0.4, top + i, 1.4, 1, SK[1]); } });
+    if (shirtless) { // the shirt comes off once there is something to see
+      const y = chest; p.rect(cx, top + 2, 1, y - top - 1, deep); for (const s of [-1, 1]) { p.line(cx + s, y + 1, cx + s * (pec - 1), y + 1, 1, deep); p.dot(cx + s * pec, y, deep); p.rect(cx + s * 3 - (s < 0 ? 1 : 0), top + 2, 2, 1, GLOW); p.dot(cx + s * (pec - 1.6), y - 1, SK[1]); p.line(cx + s * 2, top, cx + s * (B.neck + 2), top + 1, 1, SK[1]); }
+      for (let v = y + 3, i = 0; v <= hip[1]; v += 2, i += 1) { p.rect(cx - 3, v - 1, 7, 1, i ? deep : SK[0]); p.rect(cx - 2, v, 2, 1, GLOW); p.rect(cx + 1, v, 2, 1, GLOW); } p.rect(cx, y + 1, 1, hip[1] - y, deep); for (const s of [-1, 1]) { p.rect(cx + s * 4, y + 3, 1, hip[1] - y - 2, SK[1]); if (cut > 0.75) for (let i = 0; i < 2; i += 1) p.dot(cx + s * (B.waist + 0.6), y + 3 + i * 2, SK[1]); }
+    } else {
+      part(TANK[2], (q) => { for (let y = top; y < row(hem); y += 1) { const k = (y - top) / rows; const w = k < 0.4 ? mix(B.neck + 1.4, B.sh - 1.2, clamp((k - 0.12) / 0.28, 0, 1)) : half(k) + 0.2; q.rect(cx - w, y, w * 2 + 1, 1, TANK[0]); q.rect(cx + w - 1, y, 2, 1, TANK[1]); } q.rect(cx - B.neck + 0.6, top - 1, B.neck * 2 - 0.2, 2, SK[1]); q.rect(cx - 1, top + 1, 3, 1, SK[1]); });
+      for (const s of [-1, 1]) p.line(cx + s, chest + 1, cx + s * (pec - 0.6), chest, 1, TANK[2]); p.rect(cx, chest - 2, 1, 3, TANK[2]); p.rect(cx - 3, chest - 3, 2, 1, '#57546d'); p.rect(cx + 2, chest - 3, 2, 1, '#57546d');
     }
-    part(TANK[2], (q) => { for (let y = top; y < at(hem); y += 1) { const k = (y - top) / rows; const w = Math.min(half(k) - 0.8, y - top < 3 ? 4.5 : 5.2 + muscle * 2 + k); q.rect(cx - w, y, w * 2, 1, TANK[0]); q.rect(cx + w - 2, y, 2, 1, TANK[1]); } q.rect(cx - 2, top - 1, 5, 3, SK[1]); });
-    { const y = at(0.34); const w = 4 + muscle * 2; p.line(cx - w, y, cx - 1, y + 1, 1, TANK[2]); p.line(cx + 1, y + 1, cx + w, y, 1, TANK[2]); p.rect(cx, y - 3, 1, 4, TANK[2]); p.rect(cx - w + 1, y - 3, 2, 1, '#57546d'); p.rect(cx + 2, y - 3, 2, 1, '#57546d'); } // the shelf
-    if (belly > 4.5) paunch();
+    part(SHORTS[2], (q) => { q.rect(cx - B.hips, hip[1] + 1, B.hips * 2 + 1, 2, SHORTS[0]); q.rect(cx - B.hips, hip[1] + 1, B.hips * 2 + 1, 1, SHORTS[1]); }); for (let y = hip[1] + 2; y < hip[1] + 5; y += 1) for (let x = Math.round(cx - B.hips) + 1; x < cx + B.hips; x += 1) if ([SHORTS[2], SK[2]].some((c) => p.d[y * W + x] === ink(c))) { p.dot(x, y, SHORTS[0]); lines[y * W + x] = 0; } p.rect(cx, hip[1] + 3, 1, 3, SHORTS[2]);
+    if (belly > 3) gut();
   };
   const torso = () => {
     const rows = hip[1] - neck[1] + 2; const side = []; const skew = (k) => neck[0] + (hip[0] - neck[0]) * k;
@@ -194,7 +219,7 @@ for (let i = 0; i <= 7; i += 1) { // one lock at a time, each its own length
   };
   if (only === 'head') head(); else {
     const tuft = (x, y) => part('#b9a98a', (q) => { q.oval(x, y, 2, 2, '#fff6ea'); q.dot(x + 2, y - 2, '#ffffff'); q.dot(x - 2, y - 1, '#e9dfd0'); });
-    if (flex) { leg(true); leg(false); curl(1); curl(-1); front(); head(); } else {
+    if (flex) { stance(1); stance(-1); curl(1); curl(-1); front(); head(); } else {
     if (!lose.includes('f')) arm(true); leg(true); leg(false); torso(); if (lose.includes('f')) tuft(neck[0] + 5, neck[1] + 4); if (lose.includes('h')) tuft(neck[0], neck[1] - 3); else head(); if (lose.includes('n')) tuft(neck[0] - 4, neck[1] + 4); else arm(false); }
   }
   const dark = ink(EDGE); const { d } = p; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (lines[i] && (!x || !y || x === W - 1 || y === H - 1 || !d[i - 1] || !d[i + 1] || !d[i - W] || !d[i + W])) d[i] = dark; }
