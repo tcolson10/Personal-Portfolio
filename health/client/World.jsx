@@ -30,7 +30,7 @@ export function World({ hit = 0, done = false, onEvent, children }) {
   });
   const { snack, punch } = score;
   return <div className="game">
-    <section className="poster"><canvas ref={ref} className="pix world" role="img" aria-label="Pixel-art Trev, with messy brown waves, a black headband, a mustache, a black cutoff and green shorts, running toward Ogden past friends named Lexi, Cody and Colsbag. Shelby, with long blonde hair, cheers at the finish line." />
+    <section className="poster"><canvas ref={ref} className="pix world" role="img" aria-label="Pixel-art Trev, with messy brown waves, a black headband, a mustache, a black cutoff and green shorts, running toward Ogden past friends named Lexi, Cody and Colsbag." />
       {live && <div ref={field} className="arcade" tabIndex={0} role="application" aria-label="Running game. Left and right arrows change speed, up jumps, space punches." onPointerDown={(e) => { if (!e.button) act('jump'); }} onKeyDown={key(true)} onKeyUp={key(false)} onBlur={() => G.letGo(g.current)} />}
       {children}
       {snack + punch > 0 && <p className="eaten" role="status">{snack > 0 && <span className="snacked"><b key={`s${snack}`}>{snack}</b> {snack === 1 ? 'snack' : 'snacks'} caught</span>}{punch > 0 && <span className="punched"><b key={`p${punch}`}>{punch}</b> {punch === 1 ? 'friend' : 'friends'} flattened</span>}</p>}

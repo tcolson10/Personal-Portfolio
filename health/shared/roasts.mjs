@@ -104,7 +104,7 @@ export const LINES = [
   ['tired', (f) => `${f.tired}. That’s not a night’s sleep. That’s a long blink.`],
   ['rested', (f) => `You slept ${f.rested}. So we can’t blame that. Shame. It was my best theory.`],
   ['sleep dist', (f) => `${f.sleep} asleep, ${f.dist} running. We’ve found your sport.`],
-  // The game he built. Lexi, Cody and Colsbag are the people he passes, and Shelby is at the finish.
+  // The game he built. Lexi, Cody and Colsbag are the people he passes.
   ['', () => 'There’s a UFO in this game. They looked at you and took the cow.'],
   ['', () => 'You had to write code to be faster than your friends.'],
   ['', () => 'You made Colsbag bigger than you and slower than you. One of those is true.'],
@@ -114,7 +114,6 @@ export const LINES = [
   ['', () => 'Bigfoot saw you run. Nobody believes him either.'],
   ['', () => 'That wolf wasn’t howling at the moon. That was a review.'],
   ['', () => 'The aliens crossed a galaxy, saw your pace, and asked if you needed a ride.'],
-  ['', () => 'Shelby’s waiting at the finish line. She brought a chair. And a novel.'],
   // Any day
   ['', () => 'I told my wife about your training. She laughed so hard we’re back together.'],
   ['', () => 'You’re not last. You’re just first from the other direction.'],
@@ -144,7 +143,7 @@ export const LINES = [
 export const HECKLES = {
   punch: ['Finally passed somebody. All it took was a crime.', 'That’s the fastest any part of you has moved all year.', 'Five-star punch. Two-star runner.', 'I saw nothing. I’m wearing sunglasses.', 'If you can’t beat them, beat them. Smart.', 'Great. Now you’ve got a reason to run.'],
   snack: ['You jumped for that. Write down whatever you were feeling.', 'He refuels! The tank was full, but he refuels!', 'Caught it with your mouth. That’s years of training.', 'That’s mile three’s problem now.'],
-  finish: ['You finished! It’s a cartoon, but still.', 'Shelby’s cheering. Don’t ruin it by talking.', 'She’s cheering for you. I checked behind you twice.', 'Finish line! Keep going. She likes you better from a distance.'],
+  finish: ['You finished! It’s a cartoon, but still.', 'They’re cheering for you. I checked behind you twice.', 'Confetti! Somebody has to sweep that up, you know.', 'Finish line! Keep going. The crowd likes you better from a distance.'],
   passed: ['You just got passed in a game you made.', 'Passed! You programmed that person!'],
 };
 export function heckle(kind, last = '', random = Math.random) { const pool = HECKLES[kind].filter((t) => t !== last); return pool[Math.floor(random() * pool.length)]; }

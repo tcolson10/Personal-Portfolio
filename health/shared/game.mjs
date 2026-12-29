@@ -1,4 +1,4 @@
-// The game at the top of the page: run, jump for snacks, punch your friends, get cheered on by Shelby.
+// The game at the top of the page: run, jump for snacks, punch your friends, cross the finish line.
 // No browser parts in here, so tests can play it.
 import { noise, Pixels } from './pixels.mjs';
 import * as T from './trev.mjs';
@@ -8,7 +8,7 @@ import { PLACES } from './places.mjs';
 const SPEED = 68; const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const BURST = 0.9;
 const EDGE = '#1c1230'; const PARTY = ['#ffcf3f', '#ff7bac', '#7ff0cf', '#ffffff', '#e8413c', '#3f8fc4'];
 
-export function newGame(random = Math.random) { return { x: Math.floor(random() * PLACES.length) * PLACE_LENGTH + 40, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, love: 0, party: [], happy: 0, sad: 0, held: {}, until: {}, played: false, events: [] }; }
+export function newGame(random = Math.random) { return { x: Math.floor(random() * PLACES.length) * PLACE_LENGTH + 40, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, party: [], happy: 0, sad: 0, held: {}, until: {}, played: false, events: [] }; }
 export function jump(g) { g.played = true; if (!g.air) { g.air = 0.001; g.land = 0; g.kick = true; } }
 export function punch(g) { g.played = true; if (!g.punch) { g.punch = 0.001; g.hit = false; } }
 /** `way` is 'fast' or 'slow'. Letting go still finishes a short burst, so a tap does something. */
@@ -18,7 +18,7 @@ export const letGo = (g) => { g.held = {}; };
 const middle = (w) => Math.round(w * (w < 200 ? 0.36 : 0.5));
 /** Moves everything on by `dt` seconds, on a screen `w` wide. What happened is added to `g.events`. */
 export function tick(g, dt, w, { done = false, still = false } = {}) {
-  const mid = middle(w); g.time += dt; g.sad = Math.max(0, g.sad - dt); g.happy = Math.max(0, g.happy - dt); g.love = Math.max(0, g.love - dt);
+  const mid = middle(w); g.time += dt; g.sad = Math.max(0, g.sad - dt); g.happy = Math.max(0, g.happy - dt);
   const on = (way) => g.held[way] || g.until[way] > g.time; const want = done ? 0 : (g.sad ? 0.62 : 1) * (on('fast') ? FAST : on('slow') ? SLOW : 1); g.pace = done ? 0 : g.pace + (want - g.pace) * Math.min(1, dt * 7); const v = SPEED * g.pace; g.x += dt * v;
   const puff = (x, n, wide) => { for (let i = 0; i < n; i += 1) { const s = n > 2 ? i / (n - 1) - 0.5 : 0; g.dust.push({ x: x + (n > 2 ? s * wide : i * 3), vx: n > 2 ? s * 60 : -8 - i * 9, y: 0, vy: 9 + ((i * 7) % 5) * 3, age: 0, r: n > 2 ? 1.6 + (i % 2) * 0.8 : 1.7 }); } };
   // The road moves his feet: one stride of drawings per stride of ground, so nothing slides.
@@ -39,15 +39,12 @@ export function tick(g, dt, w, { done = false, still = false } = {}) {
     if (g.punch && !g.hit && !f.fell && up < 20 && f.x - mid > -8 && f.x - mid < 42) { g.hit = true; f.fell = 0.001; f.ahead = false; g.happy = 1.1; g.pop = { x: f.x - 6, age: 0, low: true }; g.events.push('punch'); }
     if (f.x < -44 || f.x > w + 44) { g.friend = null; g.meet = g.time + 2.5; }
   }
-  const line = finishAt(w, g.x); if (line !== null && g.line !== null && g.line > mid && line <= mid) { g.happy = 3; g.love = 4.5; const r = noise(Math.floor(g.x)); for (let i = 0; i < 90; i += 1) g.party.push({ x: mid - 20 + r() * 110, y: -12 - r() * 50, vx: (r() - 0.3) * 40, vy: r() * 20, age: -r() * 0.5, c: PARTY[i % PARTY.length] }); g.events.push('finish'); } g.line = line;
+  const line = finishAt(w, g.x); if (line !== null && g.line !== null && g.line > mid && line <= mid) { g.happy = 3; const r = noise(Math.floor(g.x)); for (let i = 0; i < 90; i += 1) g.party.push({ x: mid - 20 + r() * 110, y: -12 - r() * 50, vx: (r() - 0.3) * 40, vy: r() * 20, age: -r() * 0.5, c: PARTY[i % PARTY.length] }); g.events.push('finish'); } g.line = line;
 }
 
-const HEART = ['.r.r.', 'rwrrr', 'rrrrr', '.rrr.', '..r..'];
-function shelby(p, g, x, y, mid) { const n = Math.floor(g.time * 9); const hop = Math.abs(Math.sin(g.time * 6)) * 3; p.rect(x - 11, y + T.FEET, 22, 2, EDGE); p.stamp(T.drawRunner(T.SHELBY, { mode: 'cheer', frame: n, mood: n % 24 < 17 ? 'smile' : '', blink: n % 31 < 2 }), x - (x > mid ? T.W - T.CX : T.CX), y - hop, x > mid); for (let i = 0; i < 5; i += 1) { const k = (g.time * 0.55 + i / 5) % 1; if (g.love || i < 2) p.art(HEART, x - 2 + Math.sin(k * 6 + i * 2) * 9, y + 6 - k * 24, { r: '#ff4f7d', w: '#ffd0dc' }); } drawName(p, 'SHELBY', x, y + 7); }
 /** Paints one frame. */
 export function drawGame(g, world, w, h, { done = false, belly = 0 } = {}) {
   const p = new Pixels(w, h); const mid = middle(w); const ground = drawWorld(p, world, g.x, g.time); const y = ground - T.FEET - 1; const t = g.air / JUMP; const up = g.air ? Math.round(4 * t * (1 - t) * HIGH) : 0;
-  const line = finishAt(w, g.x); if (done) shelby(p, g, mid + 38, y - 5, mid); else if (line !== null) shelby(p, g, line + 62, y - 7, mid);
   if (g.snack) { const sy = ground - 84 + Math.round(Math.sin(g.time * 5) * 2); const q = new Pixels(10, 10); q.art(g.snack.kind[1], 1, 1, g.snack.kind[2]); p.stamp(q.edge(EDGE), g.snack.x - 1, sy - 1); const n = Math.floor(g.time * 6) % 8; if (n < 3) { const [gx, gy] = [g.snack.x + 9, sy - 2]; p.dot(gx, gy, '#ffffff'); if (n === 1) for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.dot(gx + i, gy + j, '#ffffff'); } }
   const f = g.friend; if (f && !f.fell) { p.rect(f.x - 10, ground - 6, 20, 2, EDGE); p.stamp(T.drawRunner(f.who, { mode: 'run', frame: Math.floor(f.run), mood: f.cross ? 'effort' : Math.abs(f.x - mid) < 34 ? 'smile' : '' }), f.x - T.CX, y - 6); }
   if (f?.fell) { const { p: q, floor } = T.drawFallen(f.who); const k = Math.min(1, f.fell / FLY); const high = 4 * k * (1 - k) * 26; p.rect(f.x - 20, ground - 6, 40, 2, EDGE); p.stamp(q, f.x - q.w / 2, ground - 5 - floor - high); if (k === 1) for (let i = 0; i < 4; i += 1) { const a = g.time * 5 + i * 1.57; p.art(['.y.', 'yyy', '.y.'], f.x - 23 + Math.cos(a) * 11, ground - 38 + Math.sin(a) * 3, { y: i % 2 ? '#ffffff' : '#ffcf3f' }); } }

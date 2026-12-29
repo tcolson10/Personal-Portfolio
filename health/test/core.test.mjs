@@ -6,7 +6,7 @@ import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
 import { HECKLES, heckle, LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
 import { parsePhone } from '../shared/phone.mjs';
-import { build, drawFallen, drawLogo, drawRunner, drawTrev, FRIENDS, SHELBY } from '../shared/trev.mjs';
+import { build, drawFallen, drawLogo, drawRunner, drawTrev, FRIENDS } from '../shared/trev.mjs';
 import { drawCoach } from '../shared/coach.mjs';
 import * as G from '../shared/game.mjs';
 import { PLACES } from '../shared/places.mjs';
@@ -98,7 +98,6 @@ test('every sprite draws inside its frame, and the belly follows the numbers', (
   const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
   for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
   for (const who of FRIENDS) for (const mood of ['', 'smile']) for (let frame = 0; frame < 12; frame += 1) inside(drawRunner(who, { mode: 'run', mood, frame }), true);
-  for (let frame = 0; frame < 12; frame += 1) for (const mood of ['', 'smile']) for (const blink of [false, true]) inside(drawRunner(SHELBY, { mode: 'cheer', mood, blink, frame }), true);
   for (let k = 0.1; k < 1; k += 0.2) { inside(drawTrev({ mode: 'run', punch: k })); inside(drawTrev({ mode: 'jump', punch: k })); } for (const who of FRIENDS) { const { p, floor } = drawFallen(who); assert.ok(floor > 20 && floor < p.h); }
   const logo = drawLogo(); assert.equal(logo.d[0], 0, 'the logo has no background'); assert.ok(drawLogo({ tile: '#fdf0da' }).d.every(Boolean));
   for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
@@ -119,6 +118,6 @@ test('game: every finish line is crossed once, and jumping catches snacks', () =
 });
 test('every place paints the whole screen, day and night, and every sign and name can be spelled', () => {
   for (const P of [DAY, NIGHT]) { const world = buildWorld(P); for (let i = 0; i < PLACES.length * 3; i += 1) for (const [w, h] of [[280, 125], [130, 171]]) { const g = G.newGame(() => 0); g.x = (i / 3) * PLACE_LENGTH; g.time = i * 1.7; assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole at ${i}`); } }
-  for (const word of [...PLACES.map((v) => v.sign), 'FINISH', SHELBY.name, ...FRIENDS.flatMap((f) => [f.name, f.ouch])]) for (const l of word.replace(/ /g, '')) { const p = new Pixels(20, 20); drawName(p, l, 10, 15); assert.ok(p.d.includes(ink('#ffcf3f')), `no letter ${l}`); }
+  for (const word of [...PLACES.map((v) => v.sign), 'FINISH', ...FRIENDS.flatMap((f) => [f.name, f.ouch])]) for (const l of word.replace(/ /g, '')) { const p = new Pixels(20, 20); drawName(p, l, 10, 15); assert.ok(p.d.includes(ink('#ffcf3f')), `no letter ${l}`); }
   for (const kind of Object.keys(HECKLES)) assert.notEqual(heckle(kind, HECKLES[kind][0], () => 0), HECKLES[kind][0]);
 });
