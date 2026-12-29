@@ -8,14 +8,14 @@ export const W = 60; export const H = 68; export const FEET = 65; export const C
 export const STRIDE = 48;
 const EDGE = '#1c1230'; const TAU = Math.PI * 2;
 const SKIN = ['#f8c6a4', '#dd9c7a', '#8e4d3b']; const SKIN2 = ['#d79a78', '#b97a5d', '#703d33']; // light, shade, inner line
-const BROWN = { d: '#472c20', b: '#6e472e', l: '#8f6240', s: '#b0814f', line: '#2c1917' }; const BLACK = { d: '#17131f', b: '#2a2533', l: '#3f384c', s: '#5b5269', line: '#0f0b16' };
+const BROWN = { d: '#472c20', b: '#6e472e', l: '#8f6240', s: '#b0814f', f: '#a06a4e', line: '#2c1917' }; const BLACK = { d: '#17131f', b: '#2a2533', l: '#3f384c', s: '#5b5269', f: '#87604f', line: '#0f0b16' };
 const BAND = ['#3d3b4f', '#292738', '#14101f'];
 /** Clothes, hair and build. `leg` and `back` are extra pixels of height; `thick` widens every part. */
 const TREV = { TANK: BAND, SHOES: ['#ffcb35', '#d3932a', '#f0a020', '#b0741f', '#8a5018'], SHORTS: ['#37a565', '#26794d', '#144a35'], SHORTS2: ['#277a4e', '#1c5c3e', '#103a2b'], HAIR: BROWN, style: 'mop', stache: true, beard: true, leg: 0, back: 0, thick: 0 };
 export const FRIENDS = [
   { name: 'LEXI', SHOES: ['#ff8fb8', '#cc6690', '#e86a9a', '#a84f76', '#7a3358'], TANK: ['#38b8b0', '#268a8c', '#17555f'], SHORTS: ['#4a4560', '#353147', '#1b1728'], SHORTS2: ['#353147', '#282438', '#15121f'], HAIR: BROWN, style: 'long', lashes: true, leg: -1, back: -1, thick: -0.8 },
-  { name: 'CODY', SHOES: ['#f3eefa', '#c2b9d2', '#cfc6de', '#a197b5', '#655c80'], TANK: ['#4a8fe0', '#3369b0', '#1d3d78'], SHORTS: ['#8b8fa8', '#6a6e88', '#3c3f56'], SHORTS2: ['#6a6e88', '#53566e', '#2f3145'], HAIR: BROWN, style: 'short', stache: true, leg: -1, back: 0, thick: 0 },
-  { name: 'TYLER', SHOES: ['#ff8a4a', '#cc6433', '#e56a2c', '#a54c24', '#7a3318'], TANK: ['#e0564a', '#b03a3c', '#6e2029'], SHORTS: ['#3f4568', '#2d3250', '#171a30'], SHORTS2: ['#2d3250', '#222640', '#121428'], HAIR: BLACK, style: 'short', leg: 2, back: 2, thick: 1.6 },
+  { name: 'CODY', SHOES: ['#f3eefa', '#c2b9d2', '#cfc6de', '#a197b5', '#655c80'], TANK: ['#4a8fe0', '#3369b0', '#1d3d78'], SHORTS: ['#8b8fa8', '#6a6e88', '#3c3f56'], SHORTS2: ['#6a6e88', '#53566e', '#2f3145'], HAIR: BROWN, style: 'crop', stache: true, leg: -1, back: 0, thick: 0 },
+  { name: 'TYLER', SHOES: ['#ff8a4a', '#cc6433', '#e56a2c', '#a54c24', '#7a3318'], TANK: ['#e0564a', '#b03a3c', '#6e2029'], SHORTS: ['#3f4568', '#2d3250', '#171a30'], SHORTS2: ['#2d3250', '#222640', '#121428'], HAIR: BLACK, style: 'spike', leg: 2, back: 2, thick: 1.6 },
 ];
 const FACE = [
   'SSSSSSSSSSSSS..', 'SSSSSSSSSSSSSS.', 'sSSSSSSSSSSSSS.', 'sSSSBBBBSBBBBS.', 'sSSSSWESSSWESS.', 'ssSSSWISSSWISN.', 'ssSSSSSSSSSSNNN', 'ssSPPSSSSSSPNNN', '.sSPPSmMMmMMSS.', '.sbSSmMMMMMMmS.', '.bbsSMSLLLSMbS.', '..bbbsbbbbbbb..', '...bbbbbbbb....'];
@@ -31,8 +31,15 @@ const BLINK = { 4: 'sSSSSSSSSSSSSS.', 5: 'ssSSSEESSSEESN.' };
 // The mop: everything above the headband, then the curls that fall over it.
 const MOP = ['........bb....bb........', '....bbbllbb.bllbb.bb....', '..bbllbbbblbbbbllbbllb..', '.bblsllbdbbllbdbbblllbb.', '.blssbbbdbblssbbdbbbslb.', 'bbllbbdbbbbllbbdbbbbblbb', 'dbbbbddbbbbbbbddbbbbdbb.'];
 const FRINGE = ['ddbbbdddbbddddbbbd', '..bb.....bl....bb.', '...b.....b......lb', '.........bb......b', '.........b........'];
-const CROP = ['', '......bbbbbbbb.......', '...bbbllllllbbbb.....', '..bbllssslllllbbbb...', '.bbllllbbbbllllbbbb..', '.bbbbbbbbbbbbbbbbbbb.', 'bbbbbbbbbbbbbbbbbbbb.', 'bbbbbbbbbbbbdbbdbbbd.', 'bbbbbbbbd............'];
-const PARTED = ['......bbbbbbbb.......', '...bbblllllllbbbb....', '..bbllsssslllbbbbbb..', '.bbllllllbdllllbbbbb.', '.bbbllbbbdbbllbbbbbb.', 'bbbbbbbbdbbbbblbbbbbb', 'bbbbbbbd.....dbbbbbbb', 'bbbbbbd........dbbbbb', 'bbbbbd...........dbbb'];
+// His hair at the back: down from the ear, close to the neck, with a small curl at the ends.
+const NAPE = ['bblbbbb..', 'bdblbbb..', 'bbdblbb..', 'dbbdblb..', '.blbdbb..', '.dbblbdb.', '..bdblbb.', '..blbdbb.', '..dbblbdb', '...bdbblb', '..bbldbb.', '..db.bb..'];
+// Regular short cuts: choppy on top, tight at the sides, faded at the neck.
+const CUTS = {
+  crop: ['.........b..bb..b....', '....bb.bblbbblbbb.b..', '...bblbblbbslbblbbbb.', '..bblbbdblbbdblbbdbb.', '..blbbdbblsdbblbdbblb', '.bbbdblbdbbbdblbdbbdb', '.dbbbdbbddbdbbdbbbbdb', '.dddddb.db..bd..db.d.', '.ddddd...b.......b...'],
+  spike: ['', '.....b..b..b..b......', '...b.bb.bbbbb.bb.b...', '..bbblbbblbblbbblbb..', '..bldbblbdblbblbdbbb.', '.bbdblbdbblbdblbbdbb.', '.dddbddbbddbbbddbbbd.', '.ddddd...............', '.ddddd...............'],
+};
+const FADE = ['.ddddd', '.ddddd', '.ddddd', '..dddd', '..fddd', '..fffd', '...fff', '...sss', '....ss'];
+const PARTED = ['.......bbbbbb........', '....bblllsllbbbb.....', '..bblldbllsslbdbbbb..', '.bbldbbldbllldbbdbbb.', '.bldbblbdblldbblbdbbb', 'bbdbblbdbbldbbbblbdbb', 'bldbbldbbdddddbbbblbb', 'bdbbldbb.......dbbldb', 'bbldbbd.........dbbd.'];
 // Shoes by angle: toe up, flat, heel up, toe down. The ankle sits on the second or third pixel of the top row.
 const SHOE = { up: ['.YYY..Y.', '.YYYYYYW', 'YYyYYWW.', 'WWWWW...'], flat: ['.YYY....', '.YYYYY..', 'YYyyYYYY', 'WWWWWWWW'], heel: ['.YYY..', 'WYYYY.', '.WyYYY', '..WyYY', '...WWW'], down: ['.YYY', 'WYYY', 'WyYY', 'WyYY', 'WYYY', '.WW.'] };
 // One stride of the foot, contact to contact: forward of the hip, off the ground, shoe.
@@ -96,19 +103,19 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
     // The curls at his neck trail the bounce. So does the mop on top, a little.
     const wind = run ? 1.6 + 0.9 * Math.sin(TAU * 2 * (phase - 0.32)) : jump ? mix(0, 2.4, air) : 0.35 * Math.sin(TAU * phase); const flop = run ? Math.round(0.7 * Math.sin(TAU * 2 * (phase - 0.42))) : jump ? (air > 0.5 ? 1 : 0) : 0; const end = 17 - (jump && air > 0.5 ? 1 : 0);
     if (style === 'long') part(HAIR.line, (q) => {
-      const tip = 32 - flop; for (let j = 6; j <= tip; j += 1) { const k = (j - 6) / 26; const sway = wind * 2 * k ** 1.4; const wave = Math.sin(j * 0.5 + phase * TAU * (run ? 2 : 0)) * k; const l = Math.round(-0.6 - sway + wave + Math.max(0, j - tip + 3) * 1.1); const r = Math.round(6.4 - k * 2 - sway * 0.85 + wave - Math.max(0, j - tip + 3) * 0.8); for (let i = l; i <= r; i += 1) { const u = (((i + Math.round(sway + k * 2)) % 5) + 5) % 5; q.dot(x + i, y + j, u === 0 && j > 10 ? HAIR.d : u === 2 ? HAIR.l : HAIR.b); } }
+for (let i = -1; i <= 7; i += 1) { // one lock at a time, each its own length
+        const tip = 30 + [-3, 0, -2, 1, -1, 1, -2, -5, -9][i + 1] - flop; for (let j = 6; j <= tip; j += 1) { const k = (j - 6) / 26; const sway = wind * 1.8 * k ** 1.4; const wave = Math.sin(j * 0.55 + i * 0.35 + (run ? phase * TAU * 2 : 0)) * 1.1 * k; const u = ((i % 3) + 3) % 3; q.rect(x + i - sway + wave, y + j, 2, 1, u === 0 ? (j > 9 ? HAIR.d : HAIR.b) : u === 1 ? (j % 9 < 3 ? HAIR.s : HAIR.l) : HAIR.b); }
+      }
     });
-    if (style === 'short') part(HAIR.line, (q) => { for (let j = 8; j < 17; j += 1) q.rect(x + Math.max(0, j - 13), y + j, 7 - Math.max(0, j - 12), 1, j > 12 ? HAIR.d : HAIR.b); });
-    if (style === 'mop') part(HAIR.line, (q) => {
-      for (let j = 8; j <= end; j += 1) { const k = (j - 8) / 10; const sway = wind * k ** 1.3; const curl = Math.sin(j * 1.05) * 0.9; const flick = j > end - 3 ? (j - end + 3) * 0.7 : 0; const l = Math.round(-0.4 - sway + curl * k - flick + (j === end ? 1 : 0)); const r = Math.round(5.6 - k * 1.4 - sway * 0.9 + curl * 0.5 - flick - (j === end ? 1 : 0)); for (let i = l; i <= r; i += 1) { const u = (((i + Math.round(sway + Math.sin(j * 1.05) * 1.3)) % 4) + 4) % 4; q.dot(x + i, y + j, u === 0 ? HAIR.d : u === 2 ? (j % 5 === 1 ? HAIR.s : HAIR.l) : HAIR.b); } }
-    });
+    if (style === 'mop') part(HAIR.line, (q) => { const swing = run ? (Math.sin(TAU * 2 * (phase - 0.32)) > 0.3 ? 1 : 0) : jump && air > 0.4 ? 1 : 0; q.art(NAPE, x, y + 8, HAIR, (j) => (j > 8 ? -swing : 0)); });
     part(SKIN[2], (q) => { const set = { ...(run && !mood ? (f % 6 < 3 ? MOOD.effort : {}) : MOOD[mood] || {}), ...(blink ? BLINK : {}) }; const shave = (row) => { let t = row; if (!who.stache) t = t.replace(/[Mm]/g, 'S'); if (!who.beard) t = t.replace(/b/g, 's'); return t; }; q.art(FACE.map((r, i) => shave(set[i] || r)), x + 6, y + 7, { ...PAINT, B: HAIR.d }); if (who.lashes && !blink) for (const i of [11, 16]) q.dot(x + i - 1, y + 11, PAINT.E); });
-    // Ear and earbud, with a sideburn in front.
-    if (style !== 'long') p.art(['.SS.', 'SsSS', 'SssS', '.WS.', '.W..'], x + 4, y + 11, { S: SKIN[0], s: SKIN[1], W: me ? '#ffffff' : SKIN[0] }); else for (let j = 9; j < 19; j += 1) p.rect(x + 4, y + j, [4, 4, 4, 3, 3, 3, 2, 2, 2, 1][j - 9], 1, j % 4 ? HAIR.b : HAIR.l);
-    p.art(['bbbd', '.bbd', '..bd', '..bb', '...d'], x + 5, y + 9, HAIR);
-    part(HAIR.line, (q) => { if (me) for (let j = 4; j < 9; j += 1) q.rect(x, y + j, 21, 1, HAIR.b); if (style === 'mop') q.art(MOP, x - 1, y - 1 - flop, HAIR); else q.art(style === 'long' ? PARTED : CROP, x, y, HAIR); });
-    // Short and long hair run straight down from the crown, so take out the line across it.
-    if (!me) for (let j = 7; j < 11; j += 1) for (let i = 0; i < 6; i += 1) { const at = (y + j) * W + x + i; if (p.d[at] === ink(HAIR.line)) { p.dot(x + i, y + j, HAIR.b); lines[at] = 0; } }
+    // Ear, with a sideburn in front.
+    const ear = () => p.art(['.SS.', 'SsSS', 'SssS', '.sS.'], x + 4, y + 11, { S: SKIN[0], s: SKIN[1] }); if (style === 'long') for (let j = 9; j < 19; j += 1) p.rect(x + 4, y + j, [4, 4, 4, 3, 3, 3, 2, 2, 2, 1][j - 9], 1, j % 4 ? HAIR.b : HAIR.l);
+    else ear(); if (style !== 'long') p.art(['bbbd', '.bbd', '..bd', '..bb', '...d'], x + 5, y + 9, HAIR);
+    part(HAIR.line, (q) => { if (me) for (let j = 4; j < 9; j += 1) q.rect(x, y + j, 21, 1, HAIR.b); if (style === 'mop') q.art(MOP, x - 1, y - 1 - flop, HAIR); else if (style === 'long') q.art(PARTED, x, y, HAIR); else { q.art(CUTS[style], x, y, HAIR); q.art(FADE, x, y + 9, { ...HAIR, s: SKIN[1] }); } });
+    if (!me && style !== 'long') { ear(); p.art(['.bbd', '..bd', '...d'], x + 4, y + 9, HAIR); }
+    // Long hair runs straight down from the crown, so take out the line across it.
+    if (style === 'long') for (let j = 7; j < 11; j += 1) for (let i = 0; i < 6; i += 1) { const at = (y + j) * W + x + i; if (p.d[at] === ink(HAIR.line)) { p.dot(x + i, y + j, HAIR.b); lines[at] = 0; } }
     for (let i = 8; i < 20; i += 1) if (p.d[(y + 9) * W + x + i] === ink(HAIR.line)) p.dot(x + i, y + 9, SKIN[1]); // the band's shadow on his forehead
     if (!me) return;
     p.rect(x, y + 5, 21, 4, BAND[1]); p.rect(x, y + 5, 21, 1, BAND[0]); p.rect(x + 12, y + 6, 6, 1, '#57546d'); p.rect(x, y + 8, 21, 1, BAND[2]);

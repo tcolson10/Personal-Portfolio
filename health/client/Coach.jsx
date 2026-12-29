@@ -26,7 +26,7 @@ export function Coach({ onHit }) {
   // His mouth follows the letters: open wide on vowels, shut at the stops.
   const mouth = !talking || /[.,?”]/.test(now) ? 0 : /[aeiou]/i.test(now) ? 2 : 1;
   return <section className="coach" ref={box} aria-label="Coach">
-    <div className="coach-face"><Sprite w={CW} h={CH} scale={3} fps={8} label="Coach, in a bucket hat and aviators, not impressed" draw={(i) => drawCoach({ pose: talking || pose === 'peek' || pose === 'clip' ? pose : 'rest', mouth, frame: i, glint: i % 44 < 14 ? i % 44 : -1 })} /></div>
+    <div className="coach-face"><Sprite w={CW} h={CH} scale={3} fps={8} label="Coach, a big Black man with a thick mustache and aviators, not impressed" draw={(i) => drawCoach({ pose: talking || pose === 'peek' || pose === 'clip' ? pose : 'rest', mouth, frame: i, glint: i % 44 < 14 ? i % 44 : -1 })} /></div>
     <div className="coach-says"><h2>Coach</h2><p className="sr" aria-live="polite">{line.text}</p><p className="line" aria-hidden="true">{reduced ? line.text : <>{line.text.slice(0, shown)}<i>{line.text.slice(shown)}</i></>}</p>
       <Button kind="primary" onClick={next}>Wise words from Coach</Button></div></section>;
 }
