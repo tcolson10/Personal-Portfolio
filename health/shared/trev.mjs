@@ -125,9 +125,13 @@ for (let i = -1; i <= 7; i += 1) { // one lock at a time, each its own length
   const dark = ink(EDGE); const { d } = p; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (lines[i] && (!x || !y || x === W - 1 || y === H - 1 || !d[i - 1] || !d[i + 1] || !d[i - W] || !d[i + W])) d[i] = dark; }
   return p;
 }
-/** Head and shoulders on a sunny tile, for the logo. `square` keeps the corners, for phones that round their own. */
-export function drawFace({ square = false } = {}) {
+const LOGO = [
+  '......KKKKk.............', '......KKKKk.............', '......SSSSs.............', '...RR.SSSSs.............', '...RRRSSSSsRRR..........', '...DRRRSSSRRRwwR........', '...DRRRRRRRRRRRRR.......', '...DRRRRRRRRRRRwwRR.....', '...DRRRRRRRRwRRRRRRRR...', '...DRRRRRRwwwRRRRwwRRRR.', '...DDRRRwwwwRRRRRRRRLLRR', '...DDRwwwwwRRRRRRRRRRLLR', '...DDwwwwwRRRRRRRRRRRRLR', '...DDDwwwDDDDDRRRRRRRRRR', '..WWWWWWWWWWWWWWWWWWWWWW', '..WWWWWWWWWWWWWWWWWWWWWW', '..GGGGWWGGGWWGGGWWGGGG..'];
+/** The logo: a red running shoe at speed, on a sunny tile. `square` keeps the corners, for phones that round their own. */
+export function drawLogo({ square = false } = {}) {
   const n = 28; const p = new Pixels(n, n); p.rect(0, 0, n, n, '#ffcf3f'); p.rect(0, 20, n, 8, '#f98d4c'); for (let x = 0; x < n; x += 1) { if (x % 2) p.dot(x, 19, '#f98d4c'); else p.dot(x, 20, '#ffcf3f'); }
-  p.stamp(drawTrev(), -16, -11); if (!square) for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) for (const [a, b] of [[x, y], [n - 1 - x, y], [x, n - 1 - y], [n - 1 - x, n - 1 - y]]) p.d[b * n + a] = 0;
+  p.rect(5, 24, 20, 2, '#d9623a'); for (const [x, y, w] of [[1, 9, 4], [0, 12, 5], [2, 15, 3]]) p.rect(x, y, w, 1, '#ffffff');
+  const q = new Pixels(n, n); q.art(LOGO, 3, 5, { K: SKIN[0], k: SKIN[1], S: '#ffffff', s: '#d5cbd2', R: '#e8362f', D: '#b3202b', L: '#ff6f5e', w: '#ffffff', W: '#fff6ea', G: '#c9bfd0' }); p.stamp(q.edge(EDGE), 0, 0);
+  if (!square) for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) for (const [a, b] of [[x, y], [n - 1 - x, y], [x, n - 1 - y], [n - 1 - x, n - 1 - y]]) p.d[b * n + a] = 0;
   return p;
 }

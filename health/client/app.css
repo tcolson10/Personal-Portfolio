@@ -21,7 +21,7 @@ p { max-width: 68ch; text-wrap: pretty; } button, input, select, textarea { font
 .brand { margin-right: auto; text-decoration: none; color: inherit; display: flex; align-items: center; gap: .625rem; border: 0; background: none; padding: .375rem 0; cursor: pointer; font: 400 1.875rem/1 var(--display); white-space: nowrap; }
 .chip { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 0; padding: .5rem .75rem; font-size: .875rem; font-weight: 500; cursor: pointer; white-space: nowrap; min-height: 44px; } .chip.warn { border-color: var(--orange); }
 .play { width: 46px; height: 46px; display: grid; place-items: center; border: 0; background: var(--press); color: var(--on-press); border-radius: 0; cursor: pointer; flex: none; }
-.face { width: 84px; height: 84px; image-rendering: pixelated; animation: hop .5s steps(3) infinite alternate; } .brand .face { width: 42px; height: 42px; animation: none; } .brand:hover .face { animation: hop .25s steps(3) infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
+.logo { width: 84px; height: 84px; image-rendering: pixelated; animation: hop .5s steps(3) infinite alternate; } .brand .logo { width: 42px; height: 42px; animation: none; } .brand:hover .logo { animation: hop .25s steps(3) infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
 main { max-width: 1160px; margin: 0 auto; padding: 0 1.25rem 5rem; display: grid; gap: 2.25rem; grid-template-columns: minmax(0, 1fr); }
 
 /* Buttons and forms */
@@ -97,7 +97,7 @@ main > * { animation: enter .55s cubic-bezier(.2, .8, .2, 1) backwards; } main >
 }
 @media (max-width: 600px) {
   .stats.big { grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); }
-  .top { padding: .625rem 1rem; gap: .5rem; } .brand { font-size: 1.3125rem; gap: .5rem; } .brand .face { width: 36px; height: 36px; } .chip { max-width: 130px; overflow: hidden; text-overflow: ellipsis; padding-inline: .5rem; font-size: .8125rem; } main { padding-inline: 1rem; gap: 2rem; }
+  .top { padding: .625rem 1rem; gap: .5rem; } .brand { font-size: 1.3125rem; gap: .5rem; } .brand .logo { width: 36px; height: 36px; } .chip { max-width: 130px; overflow: hidden; text-overflow: ellipsis; padding-inline: .5rem; font-size: .8125rem; } main { padding-inline: 1rem; gap: 2rem; }
   .poster { height: 520px; } .poster-copy { left: 1rem; top: .875rem; } .poster h1 { font-size: 4rem; } .poster-goal { top: auto; bottom: .75rem; right: .75rem; padding: .375rem .625rem; } .poster-goal b { font-size: 2rem; } .eaten { bottom: auto; top: 13.25rem; left: 1rem; }
   .coach { grid-template-columns: minmax(0, 1fr); } .coach-face { border-right: 0; border-bottom: 4px solid var(--ink); justify-items: center; height: 190px; align-content: start; } .coach-says { padding: 1rem; } .line { font-size: 1.375rem; min-height: 9rem; } .coach .btn { width: 100%; } .map canvas { height: 300px; } .tag { font-size: 1.125rem; } .tag b { font-size: 1.375rem; }
   .pair { grid-template-columns: minmax(0, 1fr); } .me { grid-template-columns: minmax(0, 1fr); } .controls { flex-wrap: wrap; } .controls input { flex: 1; min-width: 180px; } .seg label { padding-inline: .75rem; }

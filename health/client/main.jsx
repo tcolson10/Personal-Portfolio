@@ -37,16 +37,16 @@ function App() {
   // A new longest run gets confetti, once. The first visit only takes note of the record.
   useEffect(() => { if (!data?.runs.length) return; const top = data.runs.reduce((m, r) => (r.distance > m.distance ? r : m)); const was = stored('longest', null); if (was === null || top.distance > was) store('longest', top.distance); if (was !== null && top.distance > was && top.id === data.runs[0].id) setParty(top); }, [data]);
   const ctx = useMemo(() => { if (!data) return null; const today = localDate(data.now); return { data, today, body: cartoon(data.days, today), prefs, setPrefs, go, reload, toast, sync, syncing, ui, setUi: (k, v) => setUiAll((x) => ({ ...x, [k]: v })) }; }, [data, prefs, setPrefs, go, reload, toast, sync, syncing, ui]);
-  if (!data) return <div className="boot">{error ? <><p role="alert">{error}</p><Button onClick={reload}>Try again</Button></> : <><Face /><p>Loading Trev’s Health…</p></>}</div>;
+  if (!data) return <div className="boot">{error ? <><p role="alert">{error}</p><Button onClick={reload}>Try again</Button></> : <><Logo /><p>Loading Trev’s Health…</p></>}</div>;
   const run = /^\/runs\/([\w-]+)$/.exec(path);
   return <MotionContext.Provider value={reduced}><AppContext.Provider value={ctx}>
     <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current.focus(); }}>Skip to content</a>
     {data.sandbox && <p className="sandbox-bar">Preview. Everything here is made up.</p>}
-    <header className="top"><Link to="/" className="brand" aria-label="Trev’s Health, home"><Face /><span>Trev’s Health</span></Link>{data.strava.status === 'reconnect' && <Link to="/settings" className="chip">Reconnect Strava</Link>}<Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" /></Link></header>
+    <header className="top"><Link to="/" className="brand" aria-label="Trev’s Health, home"><Logo /><span>Trev’s Health</span></Link>{data.strava.status === 'reconnect' && <Link to="/settings" className="chip">Reconnect Strava</Link>}<Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" /></Link></header>
     <main id="main" ref={main} tabIndex={-1} key={path}><ErrorNote>{error}</ErrorNote>{run ? <RunDetail id={run[1]} /> : path === '/runs' ? <Runs /> : path === '/body' ? <Body /> : path === '/settings' ? <Settings /> : <Home />}</main>
     {party && <><Confetti /><div className="party" role="status"><p>Longest run ever!</p><Button onClick={() => { setParty(null); go(`/runs/${party.id}`); }}>See it</Button><button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setParty(null)}><Icon name="close" /></button></div></>}
     <div className="toast-area" aria-live="polite">{note && <div className="toast" key={note.id}>{note.text}</div>}</div>
   </AppContext.Provider></MotionContext.Provider>;
 }
-const Face = () => <img className="face" src="/health-assets/face.svg" alt="" width="44" height="44" />;
+const Logo = () => <img className="logo" src="/health-assets/logo.svg" alt="" width="44" height="44" />;
 createRoot(document.getElementById('app')).render(<App />);
