@@ -11,15 +11,14 @@ import { RouteDrawing } from './RouteDrawing.jsx';
 import { CountTo, Icon, Link, Stat } from './ui.jsx';
 
 export function Home() {
-  const { data, today, prefs } = useApp(); const { race } = data; const u = prefs.units; const left = daysBetween(today, race.date); const [hits, setHits] = useState(0);
+  const { data, today, prefs } = useApp(); const { race } = data; const u = prefs.units; const left = daysBetween(today, race.date); const [hits, setHits] = useState(0); const [event, setEvent] = useState(null);
   return <>
-    <section className="poster">
-      <World hit={hits} done={left < 0} />
+    <World hit={hits} done={left < 0} onEvent={(kind) => setEvent({ kind })}>
       <div className="poster-copy"><p className="poster-date">{fmtDate(race.date, { month: 'long', day: 'numeric', year: 'numeric' })}</p><h1>{race.name}</h1>
         <p className="count">{left > 0 ? <><strong><CountTo value={left} from={left + 40} /></strong><span>{left === 1 ? 'day' : 'days'} to go</span></> : <strong>{left ? 'Done' : 'Go'}</strong>}</p></div>
       <div className="poster-goal"><small>Goal</small><b>{U.fmtDuration(race.goalSeconds)}</b><span>{U.fmtPace(race.goalSeconds / race.distance, u)}</span></div>
-    </section>
-    <Coach onHit={() => setHits((n) => n + 1)} />
+    </World>
+    <Coach event={event} onHit={() => setHits((n) => n + 1)} />
     <LevelMap />
     <div className="pair"><Did /><Look /></div>
     <Footer />

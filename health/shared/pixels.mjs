@@ -28,4 +28,6 @@ export class Pixels {
   /** Fills the width with a strip that repeats, starting `offset` pixels in. */
   tile(p, offset, y) { const o = ((R(offset) % p.w) + p.w) % p.w; for (let x = -o; x < this.w; x += p.w) this.stamp(p, x, y); }
 }
+/** A quarter turn, so whatever faced right now faces up. */
+export function turned(p) { const q = new Pixels(p.h, p.w); for (let y = 0; y < p.h; y += 1) for (let x = 0; x < p.w; x += 1) q.d[(p.w - 1 - x) * p.h + y] = p.d[y * p.w + x]; return q; }
 export function noise(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

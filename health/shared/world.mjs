@@ -1,8 +1,8 @@
 // The places Trev runs through: the side-scroller at the top of the page and the level map.
 import { noise, Pixels } from './pixels.mjs';
-import { buildPlaces, dim, PLACES, SPAN, TALL, wordWidth, write } from './places.mjs';
+import { dim, EDGE, SPAN, TALL, wordWidth, write } from './paintbox.mjs';
+import { buildPlaces, PLACES } from './places.mjs';
 
-const EDGE = '#1c1230';
 export const DAY = { sky: ['#5b3a8c', '#a3467f', '#e8615c', '#f98d4c', '#fcb653', '#fdd87a'], sun: '#fff0a8', sunLow: '#ffb545', far: '#7b4a94', farLit: '#a666a5', snow: '#ffe3cf', mid: '#55387f', hill: '#2f6b5e', hillLit: '#41907a', pine: '#1f4d4a', pineLit: '#2f6b5e', road: '#3a2f55', roadLit: '#4b3e6b', line: '#ffcf3f', grass: '#6fc04f', grassLow: '#3f8f4a', dirt: '#8a5a3c', dirtLow: '#6b4330', cloud: '#ffd9b8', star: null, tint: null };
 export const NIGHT = { sky: ['#0d0b26', '#14123a', '#1c1b52', '#28286b', '#373a85', '#4a529c'], sun: '#fdf6d8', sunLow: '#d9d3b8', far: '#2c2c66', farLit: '#42458a', snow: '#c3cbf2', mid: '#21204f', hill: '#173f4a', hillLit: '#1f5660', pine: '#0f2b38', pineLit: '#1b4450', road: '#1b1733', roadLit: '#2a2447', line: '#d9a530', grass: '#33805a', grassLow: '#1f5a4a', dirt: '#4f3a4a', dirtLow: '#3a2b3b', cloud: '#3f4285', star: '#fdf6d8', tint: [0.42, 0.42, 0.72] };
 const WIDE = 480;
@@ -49,6 +49,13 @@ const SLOW = 0.72; export const PLACE_LENGTH = SPAN / SLOW; const wrap = (v, n) 
 function stretches(p, x, speed, fn) { const mid = p.w / 2; const at = x + mid / SLOW; let k = Math.floor(at / PLACE_LENGTH) - 1; for (let n = 0; n < 4; n += 1, k += 1) { const from = mid + (k * PLACE_LENGTH - at) * speed; const to = from + PLACE_LENGTH * speed; if (to > 0 && from < p.w) fn(wrap(k, PLACES.length), Math.round(from), Math.round(to), from); } }
 function strip(p, art, offset, y, from, to) { const q = new Pixels(Math.min(p.w, to) - Math.max(0, from), art.h); q.tile(art, offset + Math.max(0, from), 0); p.stamp(q, Math.max(0, from), y); }
 
+/** Where the finish line is on a screen `w` wide, or null when there isn't one near. */
+export function finishAt(w, x) { const at = x + w / 2 / SLOW; const k0 = Math.floor(at / PLACE_LENGTH); for (let k = k0 - 1; k <= k0 + 1; k += 1) if (PLACES[wrap(k, PLACES.length)].finish) { const f = w / 2 + (k + 0.5) * PLACE_LENGTH - at; if (f > -150 && f < w + 90) return Math.round(f); } return null; }
+/** The arch over the road and the checkered line across it. */
+function finishLine(p, x, ground) {
+  for (let j = 1; j < 21; j += 1) for (let i = 0; i < 12; i += 1) p.dot(x - 6 + i - Math.floor(j / 3), ground + j, (Math.floor(i / 3) + Math.floor(j / 3)) % 2 ? '#ffffff' : EDGE);
+  const a = new Pixels(76, 74); for (const i of [3, 69]) { a.rect(i, 6, 4, 67, '#d5cbe0'); a.rect(i, 6, 1, 67, '#ffffff'); } a.rect(1, 1, 74, 19, '#e8413c'); for (let i = 0; i < 74; i += 1) for (const j of [0, 1, 16, 17]) a.dot(1 + i, 1 + j, (i >> 1) + j & 1 ? '#ffffff' : EDGE); const word = 'FINISH'; const big = new Pixels(24, 5); write(big, word, 0, 0, '#ffffff'); for (let j = 0; j < 5; j += 1) for (let i = 0; i < 24; i += 1) if (big.d[j * 24 + i]) a.rect(15 + i * 2, 5 + j * 2, 2, 2, '#ffffff'); p.stamp(a.edge(EDGE), x - 38, ground - 71);
+}
 /** `x` is how far he has run, `time` is in seconds. Returns the ground height for whoever stands on it. */
 export function drawWorld(p, world, x, time) {
   const { P } = world; const ground = p.h - 34; const n = P.sky.length; const band = ground / n;
@@ -57,10 +64,12 @@ export function drawWorld(p, world, x, time) {
   const sx = Math.round(p.w * 0.74); const sy = ground - 58; const rad = P.star ? 14 : 27; p.oval(sx, sy, rad, rad, P.sun);
   if (!P.star) { for (let j = 0; j <= rad; j += 1) if (j > 2) for (let i = -rad; i <= rad; i += 1) if (i * i + j * j <= (rad + 0.25) ** 2 && (j > 12 || (i + j) % 2)) p.dot(sx + i, sy + j, P.sunLow); for (let k = 0; k < 4; k += 1) { const y = Math.round(sy + 6 + k * 6 + ((time * 2) % 6)); const t = 1 + k; if (y < sy + rad) for (let q = 0; q < Math.min(3, t); q += 1) for (let i = -rad; i <= rad; i += 1) p.dot(sx + i, y + q, P.sky[Math.min(n - 1, Math.floor((y + q) / band))]); } } else { p.oval(sx - 4, sy - 3, 3, 3, P.sunLow); p.oval(sx + 5, sy + 5, 2, 2, P.sunLow); }
   p.tile(world.clouds, x * 0.04 + time * 3, Math.max(4, ground - 118)); p.tile(world.far, x * 0.08, ground - 90); p.tile(world.mid, x * 0.2, ground - 90); p.tile(world.hill, x * 0.45, ground - 90); 
-  const L = SPAN * PLACES.length; const r = Math.round(wrap(x * SLOW, L)); world.places.forEach((place, i) => { for (const sx0 of [i * SPAN - r, i * SPAN - r + L]) if (sx0 < p.w && sx0 > -SPAN) { p.stamp(place.strip, sx0, ground - TALL); place.live(p, sx0, ground - TALL, time, place.c, place.night); } });
+  const L = SPAN * PLACES.length; const r = Math.round(wrap(x * SLOW, L));
+  world.places.forEach((place, i) => { for (const sx0 of [i * SPAN - r, i * SPAN - r + L]) if (sx0 < p.w && sx0 > -SPAN) { p.stamp(place.strip, sx0, ground - TALL); place.live(p, sx0, ground - TALL, time, place.c, place.night); } });
   if (!P.star) for (let i = 0; i < 4; i += 1) { const bx = ((time * 9 + i * 13 + (i % 2) * 5) % (p.w + 80)) - 40; const by = ground - 96 + (i % 3) * 5 + Math.sin(time + i) * 2; const up = Math.floor(time * 6 + i) % 3; p.dot(bx, by, EDGE); p.dot(bx - 1, by - (up === 0 ? 1 : 0), EDGE); p.dot(bx + 1, by - (up === 0 ? 1 : 0), EDGE); p.dot(bx - 2, by + (up === 2 ? 1 : up === 0 ? -1 : 0), EDGE); p.dot(bx + 2, by + (up === 2 ? 1 : up === 0 ? -1 : 0), EDGE); } else for (let i = 0; i < 9; i += 1) if (Math.sin(time * 2.4 + i * 2.1) > 0) p.dot(((i * 61 - x * 0.72 + Math.sin(time + i) * 6) % p.w + p.w) % p.w, ground - 8 - (i % 4) * 5 + Math.sin(time * 1.3 + i) * 3, '#d8f27a');
   stretches(p, x, 1, (k, from, to) => strip(p, world.roads[PLACES[k].edge].road, x, ground, from, to));
-  stretches(p, x, 1, (k, from) => { p.stamp(world.signs[k], from + 70, ground - 32); if (k % 3 === 2) p.stamp(world.signs[PLACES.length], from + 460, ground - 32); });
+  stretches(p, x, 1, (k, from) => { p.stamp(world.signs[k], from + 70, ground - 32); if (k % 3 === 1) p.stamp(world.signs[PLACES.length], from + 460, ground - 32); });
+  const f = finishAt(p.w, x); if (f !== null) finishLine(p, f, ground);
   return ground + 9;
 }
 /** A name on a dark tag, its pointer at x, y. */

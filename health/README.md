@@ -24,8 +24,9 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | `shared/roasts.mjs` | Coach's own lines |
 | `server/roast.mjs` | Coach's lines written by Claude (optional) |
 | `shared/pixels.mjs` | The small pixel canvas everything is drawn on |
-| `shared/{trev,coach,world}.mjs` | The runner and the friends he passes, Coach, and the road and map |
-| `shared/places.mjs` | The eight places along the road and what lives in each |
+| `shared/{trev,coach,world}.mjs` | The runner, the friends he passes and Shelby, Coach, and the road and map |
+| `shared/{places,wilds}.mjs`, `shared/paintbox.mjs` | The places along the road, what lives in each, and the brushes they share |
+| `shared/game.mjs` | The game: speed, jumping, snacks, punching, the finish line |
 | `client/{Sprite,World,Coach,LevelMap}.jsx` | How they move and what they react to |
 
 ## Settings

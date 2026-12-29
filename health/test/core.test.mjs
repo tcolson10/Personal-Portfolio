@@ -4,12 +4,14 @@ import * as U from '../shared/units.mjs';
 import * as D from '../shared/dates.mjs';
 import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
-import { LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
+import { HECKLES, heckle, LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
 import { parsePhone } from '../shared/phone.mjs';
-import { build, drawRunner, drawTrev, FRIENDS } from '../shared/trev.mjs';
+import { build, drawFallen, drawLogo, drawRunner, drawTrev, FRIENDS, SHELBY } from '../shared/trev.mjs';
 import { drawCoach } from '../shared/coach.mjs';
-import { climb, DAY, drawMap, drawWorld, buildWorld } from '../shared/world.mjs';
-import { Pixels } from '../shared/pixels.mjs';
+import * as G from '../shared/game.mjs';
+import { PLACES } from '../shared/places.mjs';
+import { buildWorld, climb, DAY, drawMap, drawName, drawWorld, finishAt, NIGHT, PLACE_LENGTH } from '../shared/world.mjs';
+import { ink, Pixels } from '../shared/pixels.mjs';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not within ${e} of ${b}`);
 let id = 0;
@@ -62,12 +64,12 @@ test('every roast can be told, reads cleanly and never guesses', () => {
   const all = [facts([]), facts([run('2026-12-28', 4, { moving: 4 * 420, elapsed: 4 * 420 + 400, hr: 160, climb: 150, time: '06:00:00' }), run('2026-12-20', 25)], DAYS), facts([run('2026-12-10', 12, { moving: 12 * 330, indoor: true, time: '21:00:00' })], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 162 - x.weight, sleep: 300 }]))),
     facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } }), facts([run('2026-12-28', 8)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { weight: 162 - x.weight }])))];
   const told = new Set();
-  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length < 200, t); });
+  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length <= 115, t); });
   assert.deepEqual(LINES.map((l, i) => (told.has(i) ? null : l[0])).filter((x) => x !== null), [], 'lines nothing can trigger');
   assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill/i.test(l.toString())));
 });
 test('Coach swears rarely, and only damn or hell', () => {
-  const said = LINES.map(([, line]) => line.toString()); assert.ok(!said.some((s) => /\b(shit\w*|ass|asses|asshole|bitch\w*|bastard\w*|crap\w*|piss\w*|f+u+c+k\w*)\b/i.test(s))); const n = said.filter((s) => /\b(damn|hell)\b/i.test(s)).length; assert.ok(n > 3 && n < LINES.length / 8, `${n} of ${LINES.length}`);
+  const said = [...LINES.map(([, line]) => line.toString()), ...Object.values(HECKLES).flat()]; assert.ok(!said.some((s) => /\b(shit\w*|ass|asses|asshole|bitch\w*|bastard\w*|crap\w*|piss\w*|f+u+c+k\w*)\b/i.test(s))); const n = said.filter((s) => /\b(damn|hell)\b/i.test(s)).length; assert.ok(n > 3 && n < LINES.length / 8, `${n} of ${LINES.length}`);
 });
 test('roasts do not repeat until all that fit are used up', () => {
   const f = facts([run('2026-12-28', 8)], DAYS); const fit = LINES.filter(([n]) => n.split(' ').filter(Boolean).every((k) => f[k] != null)).length; const told = [];
@@ -96,6 +98,27 @@ test('every sprite draws inside its frame, and the belly follows the numbers', (
   const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
   for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
   for (const who of FRIENDS) for (const mood of ['', 'smile']) for (let frame = 0; frame < 12; frame += 1) inside(drawRunner(who, { mode: 'run', mood, frame }), true);
+  for (let frame = 0; frame < 12; frame += 1) for (const mood of ['', 'smile']) for (const blink of [false, true]) inside(drawRunner(SHELBY, { mode: 'cheer', mood, blink, frame }), true);
+  for (let k = 0.1; k < 1; k += 0.2) { inside(drawTrev({ mode: 'run', punch: k })); inside(drawTrev({ mode: 'jump', punch: k })); } for (const who of FRIENDS) { const { p, floor } = drawFallen(who); assert.ok(floor > 20 && floor < p.h); }
+  const logo = drawLogo(); assert.equal(logo.d[0], 0, 'the logo has no background'); assert.ok(drawLogo({ tile: '#fdf0da' }).d.every(Boolean));
   for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
   const p = new Pixels(97, 140); drawWorld(p, buildWorld(DAY), 12345, 3); assert.ok(p.d.every(Boolean), 'no holes in the scenery'); assert.ok(drawMap(90, 100, DAY, 0.4).d.every(Boolean)); assert.ok(climb(0) < climb(0.5) && climb(0.5) < climb(1) && climb(1) <= 1.01);
+});
+const play = (g, seconds, each = () => {}) => { const seen = []; for (let t = 0; t < seconds; t += 1 / 60) { each(g); G.tick(g, 1 / 60, 280); seen.push(...g.events.splice(0)); } return seen; };
+test('game: holding a key changes speed, and letting go returns to a jog', () => {
+  const far = (way) => { const g = G.newGame(() => 0); if (way) G.hold(g, way, true); const from = g.x; play(g, 4); return g.x - from; }; const jog = far(); assert.ok(far('fast') > jog * 1.5); assert.ok(far('slow') < jog * 0.6);
+  const g = G.newGame(() => 0); G.hold(g, 'fast', true); play(g, 2); assert.ok(g.pace > 1.6); G.hold(g, 'fast', false); play(g, 2); assert.ok(Math.abs(g.pace - 1) < 0.02);
+});
+test('game: a punch flattens a friend in reach and nobody else', () => {
+  const g = G.newGame(() => 0); G.punch(g); assert.deepEqual(play(g, 1), [], 'nobody there'); const seen = play(g, 30, () => { if (g.friend && !g.friend.fell && !g.friend.cross && Math.abs(g.friend.x - 140 - 18) < 10) G.punch(g); }); assert.ok(seen.filter((e) => e === 'punch').length >= 2);
+  const b = G.newGame(() => 0); play(b, 60); G.hold(b, 'slow', true); assert.ok(play(b, 25).includes('passed'), 'dawdling gets him passed');
+});
+test('game: every finish line is crossed once, and jumping catches snacks', () => {
+  const g = G.newGame(() => 0); const lap = (PLACE_LENGTH * PLACES.length) / 68; assert.equal(play(g, lap).filter((e) => e === 'finish').length, PLACES.filter((v) => v.finish).length); assert.equal(finishAt(280, 0), null);
+  const j = G.newGame(() => 0); assert.ok(play(j, 30, () => { if (j.snack && j.snack.x < 160) G.jump(j); }).includes('snack'));
+});
+test('every place paints the whole screen, day and night, and every sign and name can be spelled', () => {
+  for (const P of [DAY, NIGHT]) { const world = buildWorld(P); for (let i = 0; i < PLACES.length * 3; i += 1) for (const [w, h] of [[280, 125], [130, 171]]) { const g = G.newGame(() => 0); g.x = (i / 3) * PLACE_LENGTH; g.time = i * 1.7; assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole at ${i}`); } }
+  for (const word of [...PLACES.map((v) => v.sign), 'FINISH', SHELBY.name, ...FRIENDS.flatMap((f) => [f.name, f.ouch])]) for (const l of word.replace(/ /g, '')) { const p = new Pixels(20, 20); drawName(p, l, 10, 15); assert.ok(p.d.includes(ink('#ffcf3f')), `no letter ${l}`); }
+  for (const kind of Object.keys(HECKLES)) assert.notEqual(heckle(kind, HECKLES[kind][0], () => 0), HECKLES[kind][0]);
 });

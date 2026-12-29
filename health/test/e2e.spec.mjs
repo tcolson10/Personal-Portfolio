@@ -15,7 +15,11 @@ test('home is one page: poster, roast, what I did, what I look like', async ({ p
   for (let i = 0; i < 10; i += 1) { await go.click(); if (told.has(await line.innerText())) await go.click(); told.add(await line.innerText()); }
   expect(told.size).toBe(11); await page.reload(); await expect(line).not.toBeEmpty(); expect(told.has(await line.innerText())).toBe(false); await expect(page.locator('.tag')).toHaveCount(3);
 });
-test('the runner jumps for snacks', async ({ page }) => { const jump = page.getByRole('button', { name: 'Jump', exact: true }); await expect.poll(async () => { await jump.click(); return page.locator('.eaten').count(); }, { timeout: 14000, intervals: [350] }).toBe(1); });
+test('the runner jumps for snacks', async ({ page }) => { const jump = page.getByRole('button', { name: 'Jump', exact: true }); await expect.poll(async () => { await jump.click(); return page.locator('.snacked').count(); }, { timeout: 14000, intervals: [350] }).toBe(1); });
+test('click the game, then the keys run, jump and punch', async ({ page }) => {
+  await page.locator('.arcade').click({ position: { x: 200, y: 330 } }); await expect(page.locator('.arcade')).toBeFocused(); const top = await page.evaluate(() => window.scrollY); await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => { await page.keyboard.press(' '); return page.locator('.punched').count(); }, { timeout: 20000, intervals: [120] }).toBe(1); await page.keyboard.up('ArrowRight'); await page.keyboard.press('ArrowUp'); expect(await page.evaluate(() => window.scrollY)).toBe(top);
+});
 test('runs: the list, one run with its replay, and back to the same place', async ({ page }) => {
   await page.locator('a.panel').first().click(); await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Show older runs' }).click(); const row = page.locator('.run-list a').nth(40); await row.scrollIntoViewIfNeeded(); const y = await page.evaluate(() => window.scrollY); await row.click();
