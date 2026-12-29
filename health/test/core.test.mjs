@@ -6,7 +6,10 @@ import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
 import { LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
 import { parsePhone } from '../shared/phone.mjs';
-import * as V from '../shared/avatar.mjs';
+import { build, drawTrev } from '../shared/trev.mjs';
+import { drawCoach } from '../shared/coach.mjs';
+import { climb, DAY, drawMap, drawWorld, buildWorld } from '../shared/world.mjs';
+import { Pixels } from '../shared/pixels.mjs';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not within ${e} of ${b}`);
 let id = 0;
@@ -57,11 +60,11 @@ const RACE = { name: 'Ogden Marathon', date: '2027-05-15', distance: 42195, goal
 const facts = (runs, days = {}, today = '2026-12-29') => roastFacts({ runs, days, race: RACE, today });
 test('every roast can be told, reads cleanly and never guesses', () => {
   const all = [facts([]), facts([run('2026-12-28', 4, { moving: 4 * 420, elapsed: 4 * 420 + 400, hr: 160, climb: 150, time: '06:00:00' }), run('2026-12-20', 25)], DAYS), facts([run('2026-12-10', 12, { moving: 12 * 330, indoor: true, time: '21:00:00' })], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 162 - x.weight, sleep: 300 }]))),
-    facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } })];
+    facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } }), facts([run('2026-12-28', 8)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { weight: 162 - x.weight }])))];
   const told = new Set();
   for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length < 190, t); });
   assert.deepEqual(LINES.map((l, i) => (told.has(i) ? null : l[0])).filter((x) => x !== null), [], 'lines nothing can trigger');
-  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill/i.test(l.toString())));
+  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill|\b(damn|hell|shit|ass|crap)\b/i.test(l.toString())));
 });
 test('roasts do not repeat until all that fit are used up', () => {
   const f = facts([run('2026-12-28', 8)], DAYS); const fit = LINES.filter(([n]) => n.split(' ').filter(Boolean).every((k) => f[k] != null)).length; const told = [];
@@ -84,22 +87,11 @@ test('phone: two devices on one night are merged, not added', () => {
   const r = parsePhone(['[sleep]', line('28T22:00', '29T05:00', 'Asleep'), line('28T22:10', '29T05:10', 'Core'), line('28T21:30', '29T06:00', 'In Bed'), line('29T13:00', '29T13:30', 'Core')].join('\n')); assert.equal(r.days['2026-12-29'].sleep, 430);
 });
 
-test('avatar stays connected and bounded at every extreme', () => {
-  const ref = { weight: 80, bodyFat: 20, muscle: 60 };
-  const n = V.bodyShape({}, ref); const heavy = V.bodyShape({ weight: 100 }, ref); const strong = V.bodyShape({ weight: 80, muscle: 70 }, ref); const lean = V.bodyShape({ weight: 80, bodyFat: 10 }, ref);
-  assert.ok(heavy.waist > n.waist); assert.ok(heavy.waist / n.waist > heavy.upperArm / n.upperArm, 'weight alone is not muscle');
-  assert.ok(strong.upperArm > n.upperArm * 1.1); assert.equal(strong.waist, n.waist); assert.ok(lean.waist < n.waist); assert.deepEqual(V.bodyShape({ weight: 90 }, {}), n);
-  for (const b of [{ weight: 1 }, { weight: 9999, bodyFat: 90, muscle: 999 }, { bodyFat: 0, weight: 40, muscle: 5 }]) for (const v of Object.values(V.bodyShape(b, ref))) assert.ok(v > 0.4 && v < 45);
-  for (let i = 0; i < 200; i += 1) {
-    const p = V.pose('jog', i / 200);
-    for (const l of [p.near, p.far]) {
-      near(Math.hypot(l.knee[0] - l.hip[0], l.knee[1] - l.hip[1]), V.RIG.thigh, 0.01); near(Math.hypot(l.knee[0] - l.ankle[0], l.knee[1] - l.ankle[1]), V.RIG.shin, 0.01);
-      if (l.planted) near(l.ankle[1] + V.RIG.ankle * Math.cos(l.tilt) + Math.sin(l.tilt) * (l.tilt > 0 ? V.TOE : V.HEEL), V.RIG.ground, 0.01, 'the shoe stays on the ground');
-      else assert.ok(l.ankle[1] + V.RIG.ankle * Math.cos(l.tilt) + Math.max(V.TOE * Math.sin(l.tilt), V.HEEL * Math.sin(l.tilt)) <= V.RIG.ground + 0.5, `foot through the road at ${i}`);
-    }
-    assert.ok(!(p.near.planted && p.far.planted), 'running has no double support');
-  }
-  const x = [0, 0.1, 0.2].map((p) => V.footPath(p).x); near(x[0] - x[1], x[1] - x[2], 1e-9);
-  let was = V.pose('jog', 0); for (let i = 1; i <= 400; i += 1) { const p = V.pose('jog', i / 400); for (const k of ['near', 'far']) assert.ok(Math.hypot(p[k].ankle[0] - was[k].ankle[0], p[k].ankle[1] - was[k].ankle[1]) < 2.2, `no jump at ${i}`); was = p; }
-  const mid = V.solve(V.mix(V.controls('stand', 0, 0), V.controls('jog', 0.3, 0), 0.5)); near(Math.hypot(mid.near.knee[0] - mid.near.hip[0], mid.near.knee[1] - mid.near.hip[1]), V.RIG.thigh, 0.01); assert.ok(V.solve(V.cheer(V.controls('stand', 0, 0), 1, 0)).nearArm.hand[1] < V.pose('stand', 0, 0).head[1], 'hands go above the head');
+test('the longest-run plan rises to 20 miles and stops', () => { near(A.plannedLongRun(300) / U.M_PER_MI, 6); near(A.plannedLongRun(21) / U.M_PER_MI, 20); near(A.plannedLongRun(-5) / U.M_PER_MI, 20); assert.ok(A.plannedLongRun(100) > A.plannedLongRun(101)); });
+test('every sprite draws inside its frame, and the belly follows the numbers', () => {
+  const ref = { weight: 80, bodyFat: 20 }; assert.equal(build({}, ref).belly, 0); assert.equal(build({ weight: 90 }, {}).belly, 0); assert.ok(build({ weight: 90, bodyFat: 25 }, ref).belly > 2); assert.ok(build({ weight: 72, bodyFat: 15 }, ref).belly < 0); assert.ok(build({ weight: 999, bodyFat: 90 }, ref).belly <= 6);
+  const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
+  for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 8; frame += 1) inside(drawTrev({ mode, belly, mood, frame, blink: frame === 3 }), true);
+  for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
+  const p = new Pixels(97, 140); drawWorld(p, buildWorld(DAY), 12345, 3); assert.ok(p.d.every(Boolean), 'no holes in the scenery'); assert.ok(drawMap(90, 100, DAY, 0.4).d.every(Boolean)); assert.ok(climb(0) < climb(0.5) && climb(0.5) < climb(1) && climb(1) <= 1.01);
 });

@@ -4,7 +4,7 @@ const A = '/health-assets';
 const shell = (title, body, extra = '') => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0c3540"><title>${esc(title)}</title>
+<meta name="theme-color" content="#1c1230"><title>${esc(title)}</title>
 <link rel="icon" href="${A}/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${A}/icon-180.png"><link rel="manifest" href="${A}/manifest.webmanifest">
 <link rel="stylesheet" href="${A}/app.css">${extra}</head><body>${body}</body></html>`;
 

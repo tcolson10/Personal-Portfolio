@@ -10,11 +10,12 @@ test.afterEach(async ({ page }) => { expect(problems).toEqual([]); expect(await 
 
 test('home is one page: poster, roast, what I did, what I look like', async ({ page }) => {
   for (const h of ['What I did', 'What I look like']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
-  const line = page.locator('.roast p'); const told = new Set([await line.innerText()]);
-  for (let i = 0; i < 12; i += 1) { await page.getByRole('button', { name: 'Roast me again' }).click(); told.add(await line.innerText()); }
-  expect(told.size).toBe(13); await page.reload(); await expect(line).not.toBeEmpty(); expect(told.has(await line.innerText())).toBe(false);
-  await page.getByRole('button', { name: 'Cheer Trev on' }).click();
+  const line = page.locator('.coach .sr'); const go = page.getByRole('button', { name: 'Wise words from Coach' }); const told = new Set([await line.innerText()]);
+  // The first press finishes the line he is on. The next one starts a new line.
+  for (let i = 0; i < 10; i += 1) { await go.click(); if (told.has(await line.innerText())) await go.click(); told.add(await line.innerText()); }
+  expect(told.size).toBe(11); await page.reload(); await expect(line).not.toBeEmpty(); expect(told.has(await line.innerText())).toBe(false); await expect(page.locator('.tag')).toHaveCount(3);
 });
+test('the runner jumps for snacks', async ({ page }) => { const jump = page.getByRole('button', { name: 'Jump', exact: true }); await expect.poll(async () => { await jump.click(); return page.locator('.eaten').count(); }, { timeout: 14000, intervals: [350] }).toBe(1); });
 test('runs: the list, one run with its replay, and back to the same place', async ({ page }) => {
   await page.locator('a.panel').first().click(); await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Show older runs' }).click(); const row = page.locator('.run-list a').nth(40); await row.scrollIntoViewIfNeeded(); const y = await page.evaluate(() => window.scrollY); await row.click();
@@ -30,7 +31,7 @@ test('settings: units stick, and nothing asks for typed-in data', async ({ page 
   await page.goto('/health'); await expect(page.locator('.poster-goal')).toContainText('/km'); await expect(page.locator('a.panel').nth(1)).toContainText('kg');
 });
 test('reduced motion holds still', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); await expect(page.locator('.poster')).toBeVisible(); const leg = () => page.locator('.scene .trev path').nth(2).getAttribute('d'); const a = await leg(); await page.waitForTimeout(400); expect(await leg()).toBe(a); await expect(page.getByRole('button', { name: 'Cheer Trev on' })).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); await expect(page.locator('.poster')).toBeVisible(); const leg = () => page.locator('.world').evaluate((c) => c.toDataURL()); const a = await leg(); await page.waitForTimeout(400); expect(await leg()).toBe(a); await expect(page.getByRole('button', { name: 'Jump', exact: true })).toHaveCount(0);
 });
 test('keyboard reaches the page and signing out ends it', async ({ page, browserName }) => {
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab'); // Safari's Tab skips links

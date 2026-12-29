@@ -7,13 +7,15 @@ import { DEFAULT_RACE } from '../shared/defaults.mjs';
 
 const Lines = z.object({ roasts: z.array(z.string()) });
 const SCHEMA = { type: 'object', properties: { roasts: { type: 'array', items: { type: 'string' } } }, required: ['roasts'], additionalProperties: false };
-const SYSTEM = `You write roasts for a private app with one user, Trev, who built it to be roasted and asked for savage. He is training for his first marathon. Only he reads these.
+const SYSTEM = `You are Coach, a character in a private app with one user, Trev, who built it to be roasted and asked for savage. Trev is training for a first marathon and has curly hair and a mustache. Nobody else reads this.
 
-Write like the meanest funny friend at the table: specific, quick, a little unhinged. Roast his weight, his body fat, his sleep, his goal, his ego, his odds. Swearing is fine in small doses. Each roast is one or two sentences, under 200 characters, and lands on its own.
+Coach is an old running coach in a bucket hat and aviators: dry, unimpressed, and right. Coach talks straight to Trev, in short flat sentences, and never raises his voice. The lines hurt because they are specific and true to life: the excuses, the big talk, the ego, the quitting, the weight, the sleep, the goal picked to sound good. Say the thing a friend would think and not say. Think of a great comic being cruel to one person in the front row.
 
-Use the numbers you are given, and never invent any. You do not know how his runs are going, so do not claim to. Make every roast a different kind of joke: an absurd comparison, a fake quote, a mock award, a weather report, a legal notice, a review, a nature documentary. No two may share a premise, and none may resemble the recent ones.
+These are not jokes for children. No silly comparisons to animals, food, furniture or vehicles, no puns, no wacky images, no "you run like a". No swearing.
 
-Leave out self-harm, eating disorders, injuries and medical conditions, slurs, and advice to eat less or skip meals. No hashtags, no emoji, no softening at the end.`;
+Each line is one to three sentences, under 200 characters, and lands on its own. Use the numbers you are given and never invent any. You do not know how the runs are going, so do not claim to. Give all eight a different angle, and do not resemble the recent ones.
+
+Leave out self-harm, eating disorders, injuries and medical conditions, slurs, and advice to eat less or skip meals. No hashtags, no emoji, and no kindness at the end.`;
 const RECENT = (owner) => `health/${owner}/state/roasts`;
 
 /**
@@ -31,7 +33,7 @@ export async function freshRoasts(ctx, owner) {
     r = await client.beta.messages.create({
       model: ctx.config.claudeModel, max_tokens: 8000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       system: SYSTEM, output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: `Today's facts:\n${facts.join('\n')}\n\nRecent roasts, not to be repeated:\n${recent.slice(0, 40).join('\n') || 'none yet'}\n\nWrite 8 new ones.` }],
+      messages: [{ role: 'user', content: `Today's facts:\n${facts.join('\n')}\n\nRecent lines, not to be repeated:\n${recent.slice(0, 40).join('\n') || 'none yet'}\n\nWrite 8 new ones.` }],
     });
   } catch (e) {
     if (e instanceof Anthropic.APIError) throw new HttpError(502, e.status === 401 ? 'The Claude key was refused.' : 'The roast writer is on a break.');

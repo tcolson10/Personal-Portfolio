@@ -2,26 +2,25 @@ import { useState } from 'react';
 import { ago, dayName, useApp } from './state.js';
 import * as U from '../shared/units.mjs';
 import { daysBetween, fmtDate } from '../shared/dates.mjs';
-import { LOOK } from '../shared/defaults.mjs';
 import { rolling } from '../shared/analytics.mjs';
-import { Scene } from './Scene.jsx';
-import { Trev } from './Trev.jsx';
-import { useReduced } from './motion.js';
+import { World } from './World.jsx';
+import { TrevSprite } from './Sprite.jsx';
+import { Coach } from './Coach.jsx';
+import { LevelMap } from './LevelMap.jsx';
 import { RouteDrawing } from './RouteDrawing.jsx';
-import { Roast } from './Roast.jsx';
 import { CountTo, Icon, Link, Stat } from './ui.jsx';
 
 export function Home() {
-  const { data, today, body, prefs } = useApp(); const { race } = data; const u = prefs.units; const left = daysBetween(today, race.date); const reduced = useReduced(); const [cheers, setCheers] = useState(0); const [burns, setBurns] = useState(0);
+  const { data, today, prefs } = useApp(); const { race } = data; const u = prefs.units; const left = daysBetween(today, race.date); const [hits, setHits] = useState(0);
   return <>
     <section className="poster">
-      <Scene metrics={body.metrics} reference={body.reference} look={LOOK} running={left >= 0} cheers={cheers} burns={burns} label="Trev jogging past a stylized Wasatch mountain range" />
+      <World hit={hits} done={left < 0} />
       <div className="poster-copy"><p className="poster-date">{fmtDate(race.date, { month: 'long', day: 'numeric', year: 'numeric' })}</p><h1>{race.name}</h1>
         <p className="count">{left > 0 ? <><strong><CountTo value={left} from={left + 40} /></strong><span>{left === 1 ? 'day' : 'days'} to go</span></> : <strong>{left ? 'Done' : 'Go'}</strong>}</p></div>
-      {!reduced && <button type="button" className="poster-trev" aria-label="Cheer Trev on" onClick={() => setCheers((n) => n + 1)} />}
       <div className="poster-goal"><small>Goal</small><b>{U.fmtDuration(race.goalSeconds)}</b><span>{U.fmtPace(race.goalSeconds / race.distance, u)}</span></div>
     </section>
-    <Roast onBurn={() => setBurns((n) => n + 1)} />
+    <Coach onHit={() => setHits((n) => n + 1)} />
+    <LevelMap />
     <div className="pair"><Did /><Look /></div>
     <Footer />
   </>;
@@ -39,7 +38,7 @@ function Look() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const b = body.now;
   if (!Object.keys(data.days).length) return <section className="panel"><h2>What I look like</h2><p>Unknown. <Link to="/settings">Connect your iPhone</Link> and your weight and sleep fill in on their own.</p></section>;
   return <Link to="/body" className="panel"><h2>What I look like<Icon name="next" /></h2>
-    <div className="panel-art"><Trev metrics={body.metrics} reference={body.reference} look={LOOK} mode="flex" label="Trev flexing, drawn from his latest numbers" /></div>
+    <div className="panel-art"><TrevSprite mode="flex" label="Trev flexing, drawn from his latest numbers" /></div>
     <p className="panel-line"><b>{b.weight ? U.fmtMass(b.weight, u, 0) : 'No recent weigh-in'}</b><small>{b.weight ? (b.month == null ? 'Average of the last 7 days' : changeText(b.month, u)) : `Last one ${fmtDate(b.weighed)}`}</small></p>
     <dl className="stats"><Stat label="Last sleep" value={b.sleep ? U.fmtHours(b.sleep.value) : '–'} note={b.sleep ? dayName(b.sleep.date, today) : null} /><Stat label="Body fat" value={b.fat ? `${b.fat.toFixed(0)}%` : '–'} /></dl></Link>;
 }

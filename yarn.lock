@@ -1439,15 +1439,15 @@
   resolved "https://registry.npmjs.org/@eslint/js/-/js-8.48.0.tgz"
   integrity sha512-ZSjtmelB7IJfWD2Fvb7+Z+ChTIKWq6kjda95fLcQKNS5aheVHn4IkfgRQE3sIIzTcSLwLcLZUD9UBt+V7+h+Pw==
 
-"@fontsource/barlow-condensed@^6.0.1":
-  version "6.0.1"
-  resolved "https://registry.yarnpkg.com/@fontsource/barlow-condensed/-/barlow-condensed-6.0.1.tgz#3333d707a5dac12d6b523a363f8848d24a42fa5c"
-  integrity sha512-2eKw+wCV5bSfDEVaI2PRiNUD9Lyw3JaJgaINs9/wZ6QsEBUMx8If1WvwVH8SbFKqjVYEuuGNRnJiTsNQDeLAoA==
-
 "@fontsource/barlow@^6.0.1":
   version "6.0.1"
   resolved "https://registry.yarnpkg.com/@fontsource/barlow/-/barlow-6.0.1.tgz#9675584d53d12e6e667845c51534ebe4821cb109"
   integrity sha512-R2Ny0DEvXBv+xsdVCIC9AtH9ywYKYxKXc1pVtFNfv/3WfkMsWTIfS7sb1+qGaJYBxSDDvFv9dbnGw9361CJxXg==
+
+"@fontsource/jersey-10@^6.0.0":
+  version "6.0.0"
+  resolved "https://registry.yarnpkg.com/@fontsource/jersey-10/-/jersey-10-6.0.0.tgz#d4efb8cc57cba0f17131e26c32280b7c5fc9f742"
+  integrity sha512-sIXYDsjuZK6TGO6BvnAWdwU9l7CoE0okADkQ0mgxzFgHRXO8IACy0HJ3bcDGmRER0E0G+iLSTjoW1YbHJVQbBQ==
 
 "@google-cloud/firestore-api@^0.7.0":
   version "0.7.1"

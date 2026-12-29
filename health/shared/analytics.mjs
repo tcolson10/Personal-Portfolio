@@ -40,3 +40,6 @@ export function changeOver(series, today, days = 28, min = 3) {
   const ok = now.n >= min && then.n >= min;
   return { ok, delta: ok ? now.value - then.value : null, now, then };
 }
+
+/** The usual first-marathon build: a 6-mile long run 20 weeks out, growing evenly to 20 miles 3 weeks out. In meters. */
+export function plannedLongRun(daysLeft) { const weeks = daysLeft / 7; return 1609.344 * (6 + 14 * Math.min(1, Math.max(0, (20 - weeks) / 17))); }

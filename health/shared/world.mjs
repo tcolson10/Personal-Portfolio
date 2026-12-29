@@ -1,0 +1,70 @@
+// The places Trev runs through: the side-scroller at the top of the page and the level map.
+import { noise, Pixels } from './pixels.mjs';
+
+const EDGE = '#1c1230';
+export const DAY = { sky: ['#5b3a8c', '#a3467f', '#e8615c', '#f98d4c', '#fcb653', '#fdd87a'], sun: '#fff0a8', sunLow: '#ffb545', far: '#7b4a94', farLit: '#a666a5', snow: '#ffe3cf', mid: '#55387f', hill: '#2f6b5e', hillLit: '#41907a', pine: '#1f4d4a', pineLit: '#2f6b5e', road: '#3a2f55', roadLit: '#4b3e6b', line: '#ffcf3f', grass: '#6fc04f', grassLow: '#3f8f4a', dirt: '#8a5a3c', dirtLow: '#6b4330', cloud: '#ffd9b8', star: null, fog: '#55387f' };
+export const NIGHT = { sky: ['#0d0b26', '#14123a', '#1c1b52', '#28286b', '#373a85', '#4a529c'], sun: '#fdf6d8', sunLow: '#d9d3b8', far: '#2c2c66', farLit: '#42458a', snow: '#c3cbf2', mid: '#21204f', hill: '#173f4a', hillLit: '#1f5660', pine: '#0f2b38', pineLit: '#1b4450', road: '#1b1733', roadLit: '#2a2447', line: '#d9a530', grass: '#33805a', grassLow: '#1f5a4a', dirt: '#4f3a4a', dirtLow: '#3a2b3b', cloud: '#3f4285', star: '#fdf6d8', fog: '#21204f' };
+const WIDE = 480;
+
+/** A ridge that ends at the height it began, so the strip repeats without a seam. */
+function ridge(seed, base, peaks, rough) {
+  const rnd = noise(seed); const pts = [[0, base]]; const step = WIDE / peaks; for (let i = 0; i < peaks; i += 1) { pts.push([step * (i + 0.35 + rnd() * 0.3), base - rough * (0.55 + rnd() * 0.45)]); if (i < peaks - 1) pts.push([step * (i + 1), base - rough * rnd() * 0.25]); } pts.push([WIDE, base]);
+  return Array.from({ length: WIDE }, (_, x) => { const i = pts.findIndex((q) => q[0] > x); const [a, b] = [pts[i - 1], pts[i]]; return Math.round(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]) + (rnd() - 0.5) * 2); });
+}
+const PINE = ['....a....', '...aab...', '...aab...', '..aaabb..', '...aab...', '..aaabb..', '.aaaabbb.', '..aaabb..', '.aaaabbb.', 'aaaaabbbb', '....t....', '....t....'];
+export const SNACKS = [
+  ['donut', ['..pppp..', '.pwpppp.', 'pppoopyp', 'ppo..opp', 'pyo..oww', 'oppoopp.', '.obbbbo.', '..oooo..'], { p: '#ff7bac', w: '#ffffff', y: '#ffe14d', o: '#c9803e', b: '#a8622c' }],
+  ['pizza', ['cccccccc', 'cyyyyyyc', '.yrryyy.', '.yrryry.', '..yyyy..', '..yrry..', '...yy...', '...y....'], { c: '#b8722e', y: '#ffd04a', r: '#d93a2f' }],
+  ['taco', ['..grgrg.', '.gggrggg', '.yyyyyyr', 'yYyyyyyg', 'yyyyYyyy', 'yyyyyyyy', '.yyyyyy.'], { g: '#5fbf4a', r: '#e34b3a', y: '#f6bd4f', Y: '#ffe08a' }],
+];
+
+/** Builds the repeating strips once per palette. */
+export function buildWorld(P) {
+  const H = 90; const far = new Pixels(WIDE, H); const mid = new Pixels(WIDE, H); const hill = new Pixels(WIDE, H); const road = new Pixels(WIDE, 40); const clouds = new Pixels(WIDE, 40);
+  const a = ridge(11, 62, 5, 52); a.forEach((y, x) => { const lit = (a[(x + 3) % WIDE] ?? y) < y; far.rect(x, y, 1, H - y, lit ? P.farLit : P.far); const cap = 33 + [0, 2, 5, 3, 1, 4, 7, 3][x % 8] - Math.abs((x % 40) - 20) * 0.2; if (y < cap) far.rect(x, y, 1, cap - y, P.snow); if (lit) for (let j = y; j < H; j += 1) if ((x + j) % 2 && j > y + 24) far.dot(x, j, P.far); });
+  ridge(29, 66, 9, 26).forEach((y, x) => { mid.rect(x, y, 1, H - y, P.mid); });
+  const rnd = noise(5); for (let x = 0; x < WIDE; x += 1) { const y = Math.round(72 + Math.sin((x / WIDE) * Math.PI * 4) * 4 + Math.sin((x / WIDE) * Math.PI * 10) * 2); hill.rect(x, y, 1, H - y, P.hill); hill.rect(x, y, 1, 2, P.hillLit); }
+  for (let x = 6; x < WIDE - 12; x += 9 + Math.floor(rnd() * 34)) hill.art(PINE, x, 62 + Math.floor(rnd() * 5), { a: P.pineLit, b: P.pine, t: P.dirtLow });
+  road.rect(0, 0, WIDE, 40, P.road); road.rect(0, 0, WIDE, 1, EDGE); road.rect(0, 1, WIDE, 2, P.roadLit); for (let x = 0; x < WIDE; x += 32) road.rect(x, 12, 16, 2, P.line); for (let i = 0; i < 90; i += 1) road.rect(rnd() * WIDE, 4 + rnd() * 16, 2, 1, P.roadLit);
+  for (let x = 0; x < WIDE; x += 1) { const g = 22 - (((x * 13) % 7) > 4 ? 2 : (x * 5) % 3 === 0 ? 1 : 0); road.rect(x, g, 1, 27 - g, P.grass); road.rect(x, 26, 1, 3, P.grassLow); road.rect(x, 29, 1, 11, (x + ((x * 7) % 11)) % 5 ? P.dirt : P.dirtLow); }
+  const sign = new Pixels(40, 34); sign.rect(8, 14, 2, 20, '#b9b3c9'); sign.rect(30, 14, 2, 20, '#b9b3c9'); sign.rect(1, 1, 38, 15, '#1f7d55'); sign.rect(2, 2, 36, 1, '#ffffff'); sign.rect(2, 14, 36, 1, '#ffffff'); sign.rect(2, 2, 1, 13, '#ffffff'); sign.rect(37, 2, 1, 13, '#ffffff'); letters(sign, 'OGDEN', 6, 6, '#ffffff'); sign.edge(EDGE);
+  for (const [x, y, k] of [[20, 18, 1], [140, 6, 0.7], [250, 22, 0.8], [370, 10, 1.1]]) { clouds.rect(x, y, 34 * k, 4, P.cloud); clouds.rect(x + 5 * k, y - 3, 20 * k, 3, P.cloud); clouds.rect(x + 10 * k, y - 6, 9 * k, 3, P.cloud); }
+  return { P, far, mid, hill, road, sign, clouds };
+}
+const GLYPH = { O: ['111', '101', '101', '101', '111'], G: ['111', '100', '101', '101', '111'], D: ['110', '101', '101', '101', '110'], E: ['111', '100', '110', '100', '111'], N: ['1001', '1101', '1011', '1001', '1001'] };
+function letters(p, word, x, y, c) { for (const l of word) { p.art(GLYPH[l], x, y, { 1: c }); x += GLYPH[l][0].length + 3; } }
+
+/** `x` is how far he has run, `time` is in seconds. Returns the ground height for whoever stands on it. */
+export function drawWorld(p, world, x, time) {
+  const { P } = world; const ground = p.h - 34; const n = P.sky.length; const band = ground / n;
+  for (let i = 0; i < n; i += 1) { const y = Math.round(i * band); p.rect(0, y, p.w, Math.ceil(band) + 1, P.sky[i]); if (i) for (let j = 0; j < 6; j += 1) for (let k = 0; k < p.w; k += 1) if (j < 2 ? (k + j) % 2 === 0 : j < 4 ? (k + (j % 2) * 2) % 4 === 0 : (k + (j % 2) * 4) % 8 === 0) p.dot(k, y + j, P.sky[i - 1]); }
+  if (P.star) { const r = noise(3); for (let i = 0; i < 46; i += 1) { const [sx, sy, b] = [r() * p.w, r() * ground * 0.7, r()]; if (Math.sin(time * (1 + b * 2) + b * 9) > -0.6) p.dot(sx, sy, b > 0.4 ? P.star : P.sky[5]); } }
+  const sx = Math.round(p.w * 0.74); const sy = ground - 58; const rad = P.star ? 14 : 27; p.oval(sx, sy, rad, rad, P.sun);
+  if (!P.star) { for (let j = 0; j <= rad; j += 1) if (j > 2) for (let i = -rad; i <= rad; i += 1) if (i * i + j * j <= (rad + 0.25) ** 2 && (j > 12 || (i + j) % 2)) p.dot(sx + i, sy + j, P.sunLow); for (let k = 0; k < 4; k += 1) { const y = Math.round(sy + 6 + k * 6 + ((time * 2) % 6)); const t = 1 + k; if (y < sy + rad) for (let q = 0; q < Math.min(3, t); q += 1) for (let i = -rad; i <= rad; i += 1) p.dot(sx + i, y + q, P.sky[Math.min(n - 1, Math.floor((y + q) / band))]); } } else { p.oval(sx - 4, sy - 3, 3, 3, P.sunLow); p.oval(sx + 5, sy + 5, 2, 2, P.sunLow); }
+  p.tile(world.clouds, x * 0.04 + time * 3, Math.max(4, ground - 118)); p.tile(world.far, x * 0.08, ground - 90); p.tile(world.mid, x * 0.2, ground - 90); p.tile(world.hill, x * 0.45, ground - 90); p.tile(world.road, x, ground);
+  const at = WIDE - 60 - (((Math.round(x) % (WIDE * 1.5)) + WIDE * 1.5) % (WIDE * 1.5)); p.stamp(world.sign, at + (at < -40 ? WIDE * 1.5 : 0), ground - 32);
+  return ground + 9;
+}
+
+// ---- The level map -------------------------------------------------------
+/** Height of the trail, 0 to 1, by share of the marathon. Bumps on the way, the wall near mile 20, then the top. */
+export const climb = (t) => 0.1 + 0.62 * t ** 1.25 + 0.05 * Math.sin(t * 17) * (1 - t) + 0.22 * (1 / (1 + Math.exp(-(t - 0.77) * 26)));
+export function mapPoint(w, h, t) { return [Math.round(26 + (w - 52) * t), Math.round(h - 8 - (h - 76) * climb(t))]; }
+/** `done` is the longest recent run as a share of the race. Land past it is still in the dark. */
+export function drawMap(w, h, P, done, time = 0) {
+  const p = new Pixels(w, h); for (let i = 0; i < 4; i += 1) { const y = Math.round((h * i) / 4); p.rect(0, y, w, h, P.sky[i]); if (i) for (let j = 0; j < 4; j += 1) for (let k = 0; k < w; k += 1) if (j < 2 ? (k + j) % 2 === 0 : (k + (j % 2) * 2) % 4 === 0) p.dot(k, y + j, P.sky[i - 1]); }
+  const r = noise(8); for (let i = 0; i < w / 6; i += 1) { const s = [r() * w, r() * h * 0.6, r()]; if (Math.sin(time * 2 + s[2] * 9) > -0.5) p.dot(s[0], s[1], '#fff3dc'); }
+  const edge = mapPoint(w, h, done)[0];
+  for (let x = 0; x < w; x += 1) { const t = Math.min(1, Math.max(0, (x - 26) / (w - 52))); const y = mapPoint(w, h, t)[1]; const lit = x <= edge; p.rect(x, y, 1, 3, lit ? P.grass : P.hillLit); p.rect(x, y + 3, 1, 3, lit ? P.grassLow : P.hill); p.rect(x, y + 6, 1, h - y, lit ? P.dirt : P.road); for (let j = y + 7; j < h; j += 1) if ((x * 3 + j * 5) % 11 === 0) p.dot(x, j, lit ? P.dirtLow : P.roadLit); if (x > 25 && x < w - 26) { if (lit) p.rect(x, y - 1, 1, 2, P.line); else if (x % 6 < 3) p.rect(x, y - 1, 1, 1, P.cloud); } }
+  const [fx, fy] = mapPoint(w, h, 1); const wave = Math.floor(time * 5) % 2; const flag = new Pixels(w, h); flag.rect(fx, fy - 30, 2, 30, '#ffffff'); for (let j = 0; j < 3; j += 1) for (let i = 0; i < 5; i += 1) flag.rect(fx + 2 + i * 3, fy - 30 + j * 3 + ((i + wave) % 2), 3, 3, (i + j) % 2 ? '#ffffff' : EDGE); p.stamp(flag.edge(EDGE), 0, 0);
+  return p;
+}
+export const MW = 34; export const MH = 44;
+/** Coach at full height, small, with a megaphone. */
+export function drawMiniCoach(frame = 0) {
+  const p = new Pixels(MW, MH); const b = frame % 4 > 1 ? 1 : 0; const loud = frame % 8 < 4;
+  p.rect(10, 32, 5, 8, '#2a2147'); p.rect(17, 32, 5, 8, '#2a2147'); p.rect(9, 40, 6, 2, '#ffffff'); p.rect(17, 40, 6, 2, '#ffffff'); p.rect(8, 20 + b, 16, 13 - b, '#1f8a70'); p.rect(8, 20 + b, 2, 12, '#ffffff'); p.rect(15, 21 + b, 1, 11, EDGE); p.edge(EDGE);
+  const h = new Pixels(MW, MH); h.rect(10, 9 + b, 12, 10, '#d98d5f'); h.rect(10, 15 + b, 12, 4, '#b46a45'); h.rect(8, 11 + b, 10, 3, '#2a2147'); h.rect(10, 3 + b, 12, 5, '#e9e1cf'); h.rect(10, 6 + b, 12, 2, '#e8413c'); h.rect(7, 8 + b, 18, 2, '#e9e1cf'); p.stamp(h.edge(EDGE), 0, 0);
+  const m = new Pixels(MW, MH); m.rect(7, 23 + b, 5, 4, '#1f8a70'); m.rect(5, 17 + b, 4, 6, '#d98d5f'); m.rect(5, 15 + b, 4, 3, '#ffcf3f'); m.rect(3, 14 + b, 2, 5, '#ffcf3f'); m.rect(1, 13 + b, 2, 7, '#ffcf3f'); p.stamp(m.edge(EDGE), 0, 0); if (loud) { p.dot(0, 10 + b, '#ffffff'); p.dot(0, 23 + b, '#ffffff'); }
+  return p;
+}

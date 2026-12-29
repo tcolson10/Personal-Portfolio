@@ -1,6 +1,6 @@
 # Trev's Health
 
-A private, one-person page at `/health`: a marathon countdown, a roast, the latest run and a cartoon of the runner. Runs come from Strava. Weight, body fat and sleep come from the owner's iPhone. Nothing is typed in.
+A private, one-person page at `/health`: a marathon countdown, a coach with opinions, a map of how far there is to go, the latest run and a pixel-art runner. Runs come from Strava. Weight, body fat and sleep come from the owner's iPhone. Nothing is typed in.
 
 It is separate from the portfolio site. Its code is in `health/`, it has one function (`api/health.mjs`) and its own bundle (`public/health-assets`, built and ignored by Git).
 
@@ -21,9 +21,11 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | `server/db.mjs` | Small document store: Firestore in production, memory in the sandbox and tests |
 | `server/strava.mjs` | Sign-in, token refresh, sync, webhook, deletion |
 | `server/body.mjs`, `shared/phone.mjs` | The phone upload and how it is read |
-| `shared/roasts.mjs` | The app's own jokes |
-| `server/roast.mjs` | Jokes written by Claude (optional) |
-| `shared/avatar.mjs`, `client/Trev.jsx`, `client/Scene.jsx` | The cartoon and how it moves |
+| `shared/roasts.mjs` | Coach's own lines |
+| `server/roast.mjs` | Coach's lines written by Claude (optional) |
+| `shared/pixels.mjs` | The small pixel canvas everything is drawn on |
+| `shared/{trev,coach,world}.mjs` | The runner, Coach, and the scenery and map |
+| `client/{Sprite,World,Coach,LevelMap}.jsx` | How they move and what they react to |
 
 ## Settings
 
@@ -46,6 +48,6 @@ After the first production deploy, `yarn health:webhook status` shows whether a 
 
 - **One owner.** Only the configured Strava athlete can sign in, and every request checks again.
 - **Strava's seven days.** Run data is a copy that is hidden and deleted within seven days unless a sync refreshes it. Disconnecting deletes it at once.
-- **No Strava data in AI prompts.** Strava's API agreement forbids it. Claude only gets weight, body fat, sleep and the race. Jokes about runs come from `shared/roasts.mjs`.
+- **No Strava data in AI prompts.** Strava's API agreement forbids it. Claude only gets weight, body fat, sleep and the race. Lines about runs come from `shared/roasts.mjs`.
 - **The phone key can only add** weight and sleep. Only its hash is stored.
 - **This repository is public.** No personal numbers in code, tests or commits. The sandbox routes are in the open Pacific.
