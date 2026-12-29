@@ -40,65 +40,80 @@ export function solveLeg(hip, ankle, a = RIG.thigh, b = RIG.shin) {
   return { knee, ankle: [hip[0] + dx, hip[1] + dy] };
 }
 
-export const STANCE = 0.38; // share of the cycle each foot spends on the ground
-export const STRIDE = 78; // distance a planted foot travels under the body
-
+export const STANCE = 0.34; // share of the cycle each foot spends on the ground
+export const STRIDE = 102; // distance a planted foot travels under the body
 export const TOE = 17;
-export const HEEL = 8;
-/**
- * Foot path relative to the hip. During stance the contact point moves back at constant
- * speed, so it never slides. Tilt rolls over the heel, then the toe, and lifts the ankle to match.
- */
+export const HEEL = -8;
+const FRONT = 34; // where the foot lands, just ahead of the hips
+const TAU = Math.PI * 2;
+const smooth = (x) => { const v = clamp(x, 0, 1); return v * v * (3 - 2 * v); };
+
+/** Shoe angle through the cycle: heel first, flat, roll to the toe, heel up behind, then toe up to land. */
+const TILT = [[0, -0.2], [0.06, 0], [0.17, 0], [STANCE, 0.75], [0.46, 1.25], [0.6, 1], [0.74, 0.42], [0.88, -0.1], [1, -0.2]];
+function tiltAt(p) { const i = TILT.findIndex((k) => k[0] > p); const [a, b] = [TILT[i - 1], TILT[i]]; return lerp(a[1], b[1], smooth((p - a[0]) / (b[0] - a[0]))); }
+
+/** A planted foot pivots on its heel or toe. That contact point moves back at constant speed, so it never slides. */
+function planted(p) {
+  const tilt = tiltAt(p); const c = tilt > 0 ? TOE : HEEL; const x = FRONT - (STRIDE * p) / STANCE;
+  return { x, tilt, planted: true, ankleX: x + c - (c * Math.cos(tilt) - RIG.ankle * Math.sin(tilt)), lift: c * Math.sin(tilt) + RIG.ankle * (Math.cos(tilt) - 1) };
+}
+// Ankle path in the air: [share of swing, x, height]. It leaves and meets the ground at the ground's own speed.
+const OFF = planted(STANCE - 1e-9); const ON = planted(0);
+const SWING = [[0, OFF.ankleX, OFF.lift], [0.18, -76, 50], [0.38, -44, 86], [0.58, 8, 68], [0.77, 45, 35], [0.92, 46, 10], [1, ON.ankleX, ON.lift]];
+const slope = (() => {
+  const k = (1 - STANCE) / 1e-4; const o = planted(STANCE - 1e-4); const n = planted(1e-4);
+  const inner = SWING.slice(1, -1).map((_, i) => [1, 2].map((c) => (SWING[i + 2][c] - SWING[i][c]) / (SWING[i + 2][0] - SWING[i][0])));
+  return [[(OFF.ankleX - o.ankleX) * k, (OFF.lift - o.lift) * k], ...inner, [(n.ankleX - ON.ankleX) * k, 0]];
+})();
+function swingAt(s) {
+  const i = Math.max(1, SWING.findIndex((k) => k[0] >= s)); const a = SWING[i - 1]; const b = SWING[i]; const h = b[0] - a[0]; const t = (s - a[0]) / h;
+  return [1, 2].map((c) => (2 * t ** 3 - 3 * t * t + 1) * a[c] + (t ** 3 - 2 * t * t + t) * h * slope[i - 1][c - 1] + (3 * t * t - 2 * t ** 3) * b[c] + (t ** 3 - t * t) * h * slope[i][c - 1]);
+}
 export function footPath(phase) {
   const p = ((phase % 1) + 1) % 1;
-  if (p < STANCE) {
-    const tilt = p < 0.06 ? -0.22 * (1 - p / 0.06) : p > STANCE - 0.12 ? 0.55 * ((p - STANCE + 0.12) / 0.12) : 0;
-    return { x: STRIDE / 2 - (STRIDE * p) / STANCE, lift: Math.sin(Math.abs(tilt)) * (tilt > 0 ? TOE : HEEL), planted: true, tilt };
-  }
-  const s = (p - STANCE) / (1 - STANCE);
-  const ease = s * s * (3 - 2 * s);
-  const ends = Math.sin(0.55) * TOE * (1 - s) + Math.sin(0.22) * HEEL * s;
-  return { x: lerp(-STRIDE / 2, STRIDE / 2, ease), lift: ends + Math.sin(Math.PI * s) ** 0.85 * lerp(56, 36, s), planted: false, tilt: s < 0.6 ? lerp(0.55, 0.95, Math.min(1, s * 3)) * (1 - s / 0.6) : -0.22 * ((s - 0.6) / 0.4) };
+  if (p < STANCE) return planted(p);
+  const [x, lift] = swingAt((p - STANCE) / (1 - STANCE));
+  return { x, ankleX: x, lift, tilt: tiltAt(p), planted: false };
 }
 
-export function pose(mode, phase, time = 0) {
-  const R = RIG;
+/** Joint targets for one moment. Kept apart from the solved pose so two moods can be blended. */
+export function controls(mode, phase, time = 0) {
   const breathe = Math.sin(time * 1.7);
   if (mode === 'jog') {
-    const bounce = -4.5 * Math.abs(Math.sin(2 * Math.PI * (phase + 0.31))) ;
-    const lean = 0.09;
-    const hip = [0, R.hipY + 6 + bounce];
-    const leg = (ph) => {
-      const f = footPath(ph);
-      return { ...solveLeg(hip, [f.x, R.ground - R.ankle - f.lift]), planted: f.planted, tilt: f.tilt };
-    };
-    const neck = [hip[0] + Math.sin(lean) * R.torso, hip[1] - Math.cos(lean) * R.torso];
-    const shoulder = [neck[0] - 1, neck[1] + 11];
-    const arm = (ph) => {
-      const sw = Math.cos(2 * Math.PI * ph);
-      const up = -0.12 + sw * 0.62;
-      const elbow = polar(shoulder, up, R.upperArm);
-      return { shoulder, elbow, hand: polar(elbow, up + 1.55 + sw * 0.18, R.foreArm) };
-    };
-    // Each arm swings with the opposite leg.
-    return { hip, neck, shoulder, lean, near: leg(phase), far: leg(phase + 0.5), nearArm: arm(phase + 0.5), farArm: arm(phase), head: [neck[0] + 5, neck[1] - R.neck - R.head + 3] };
+    // The body is lowest in the middle of each step and highest between steps.
+    const rise = Math.cos(2 * TAU * (phase - STANCE / 2)); const twist = Math.cos(TAU * (phase - 0.92));
+    const foot = (ph) => { const f = footPath(ph); return { x: f.ankleX, lift: f.lift, tilt: f.tilt, planted: f.planted }; };
+    // Each arm swings with the opposite leg, a beat behind the shoulder.
+    const arm = (ph) => { const sw = Math.cos(TAU * (ph - 0.94)); return { up: -0.26 + sw * 0.74, bend: 1.62 + Math.cos(TAU * (ph - 0.98)) * 0.32 }; };
+    return { x: 0, y: 239 + rise * 9, lean: 0.135 + Math.cos(2 * TAU * (phase - 0.02)) * 0.022, twist: twist * 5.5, near: foot(phase), far: foot(phase + 0.5), nearArm: arm(phase + 0.5), farArm: arm(phase), nod: 0.02 - Math.cos(2 * TAU * (phase - 0.24)) * 0.035, sag: Math.cos(2 * TAU * (phase - 0.24)) * 1.6, pump: 0, flap: 1 };
   }
-  const hip = [0, R.hipY - 3.4];
-  const neck = [1, hip[1] - R.torso - breathe * 0.9];
-  const shoulder = [neck[0] - 1, neck[1] + 11];
-  const leg = (x) => ({ ...solveLeg(hip, [x, R.ground - R.ankle]), planted: true, tilt: 0 });
-  const flex = mode === 'flex';
-  const arm = (side) => {
-    if (flex) {
-      const pump = Math.sin(time * 2.4) * 0.05;
-      const elbow = polar(shoulder, side > 0 ? 1.5 + pump : -1.5 - pump, R.upperArm);
-      return { shoulder, elbow, hand: polar(elbow, side > 0 ? 3.0 : -3.0, R.foreArm) };
-    }
-    const elbow = polar(shoulder, side > 0 ? -0.08 : 0.1, R.upperArm);
-    return { shoulder, elbow, hand: polar(elbow, side > 0 ? 0.18 + breathe * 0.012 : 0.3, R.foreArm) };
-  };
-  return { hip, neck, shoulder, lean: 0, near: leg(-7), far: leg(9), nearArm: arm(1), farArm: arm(-1), head: [neck[0] + 3, neck[1] - R.neck - R.head + 3] };
+  const sway = Math.sin(time * 0.62); const leg = (x) => ({ x, lift: 0, tilt: 0, planted: true });
+  const c = { x: sway * 3, y: RIG.hipY - 3.4 - breathe * 0.4, lean: sway * 0.012, twist: 0, near: leg(-9), far: leg(11), nearArm: { up: -0.1 + sway * 0.02, bend: 0.24 + breathe * 0.02 }, farArm: { up: 0.12 + sway * 0.02, bend: 0.2 }, nod: Math.sin(time * 0.43) * 0.04, sag: -breathe * 0.8, pump: 0, flap: 0 };
+  if (mode === 'flex') {
+    // Curl, squeeze, hold, release.
+    const q = (time * 0.42) % 1; const pump = smooth(q / 0.28) * (1 - smooth((q - 0.74) / 0.26)); const beat = pump * Math.sin(time * 15) * 0.015;
+    return { ...c, y: c.y + (1 - pump) * 5, nearArm: { up: lerp(1.15, 1.62, pump), bend: lerp(0.75, 1.72, pump) + beat }, farArm: { up: -lerp(1.15, 1.62, pump), bend: -lerp(0.75, 1.72, pump) - beat }, nod: pump * 0.09, pump };
+  }
+  return c;
 }
+/** Arms up and a hop, on top of whatever the legs are doing. `k` runs 0 to 1 and back. */
+export function cheer(c, k, time) {
+  const wave = Math.sin(time * 13) * 0.16;
+  return { ...c, air: (c.air || 0) + k * 16, nod: lerp(c.nod, -0.12, k), nearArm: mix(c.nearArm, { up: 2.62 + wave, bend: 0.3 }, k), farArm: mix(c.farArm, { up: 3.45 - wave, bend: 0.3 }, k) };
+}
+export function mix(a, b, f) {
+  if (typeof a === 'number' || typeof b === 'number') return lerp(a || 0, b || 0, f);
+  if (typeof a === 'boolean') return f < 0.5 ? a : b;
+  return Object.fromEntries(Object.keys(b).map((k) => [k, mix(a[k] ?? 0, b[k], f)]));
+}
+export function solve(c) {
+  const R = RIG; const air = c.air || 0; const hip = [c.x, c.y - air];
+  const leg = (f, side) => { const root = [hip[0] + side * c.twist, hip[1]]; return { hip: root, ...solveLeg(root, [f.x, R.ground - R.ankle - f.lift - air]), planted: f.planted && !air, tilt: f.tilt }; };
+  const neck = [hip[0] + Math.sin(c.lean) * R.torso, hip[1] - Math.cos(c.lean) * R.torso + c.sag * 0.4];
+  const arm = (a, side) => { const shoulder = [neck[0] - 1 - side * c.twist * 1.1, neck[1] + 11]; const elbow = polar(shoulder, a.up, R.upperArm); return { shoulder, elbow, hand: polar(elbow, a.up + a.bend, R.foreArm) }; };
+  return { hip, neck, lean: c.lean, near: leg(c.near, 1), far: leg(c.far, -1), nearArm: arm(c.nearArm, 1), farArm: arm(c.farArm, -1), head: [neck[0] + 3 + c.lean * 18, neck[1] - R.neck - R.head + 3 + c.sag], nod: c.nod, pump: c.pump, flap: c.flap };
+}
+export const pose = (mode, phase, time = 0) => solve(controls(mode, phase, time));
 
 const f1 = (n) => n.toFixed(1);
 /** Tapered, round-jointed limb outline through any number of joints. */
@@ -118,9 +133,10 @@ export function limb(points, radii, hem = false) {
   return `M${f1(left[0][0])} ${f1(left[0][1])}${side(left)}${hem ? 'L' : `A${f1(r)} ${f1(r)} 0 0 0 `}${f1(back[0][0])} ${f1(back[0][1])}${side(back)}A${f1(r0)} ${f1(r0)} 0 0 0 ${f1(left[0][0])} ${f1(left[0][1])}Z`;
 }
 export const along = (a, b, f) => [lerp(a[0], b[0], f), lerp(a[1], b[1], f)];
-export function torsoPath(p, s, extra = 0) {
+/** `flutter` moves only the loose back hem of the shirt. */
+export function torsoPath(p, s, extra = 0, flutter = 0) {
   const at = (f, x) => { const c = along(p.hip, p.neck, f); return [c[0] + x * Math.cos(p.lean), c[1] + x * Math.sin(p.lean)]; };
-  const pts = { ht: at(-0.06, s.hip + extra), wt: at(0.36, s.waist + extra + (s.waist - 23) * 0.35), ct: at(0.76, s.chest + extra), nt: at(1, s.neck + 1), nb: at(1, -s.neck - 3), cb: at(0.78, -s.chest * 0.92 - extra), wb: at(0.34, -s.waist * 0.86 - extra), hb: at(-0.06, -s.hip - extra) };
+  const pts = { ht: at(-0.06, s.hip + extra), wt: at(0.36, s.waist + extra + (s.waist - 23) * 0.35), ct: at(0.76, s.chest + extra), nt: at(1, s.neck + 1), nb: at(1, -s.neck - 3), cb: at(0.78, -s.chest * 0.92 - extra), wb: at(0.34, -s.waist * 0.86 - extra), hb: at(-0.06 + flutter * 0.008, -s.hip - extra - Math.max(0, flutter)) };
   const c = (a) => `${f1(a[0])} ${f1(a[1])}`;
   const mid = (a, b) => along(a, b, 0.5);
   return `M${c(pts.nt)}Q${c(pts.ct)} ${c(mid(pts.ct, pts.wt))}Q${c(pts.wt)} ${c(pts.ht)}L${c(pts.hb)}Q${c(pts.wb)} ${c(mid(pts.wb, pts.cb))}Q${c(pts.cb)} ${c(pts.nb)}Z`;

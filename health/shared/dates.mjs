@@ -50,13 +50,13 @@ export function zonedToUtc(date, time = '00:00:00', tz = TZ) {
 
 /** Parses timestamps from exports. An explicit offset wins; otherwise the wall time is read in tz. */
 export function parseTimestamp(text, tz = TZ) {
-  const s = String(text ?? '').trim();
+  const s = String(text ?? '').replace(/[\u00a0\u202f]/g, ' ').replace(/,? at /, ', ').trim();
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(AM|PM)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i.exec(s);
   let y, mo, d, h, mi, se, ap, off;
   if (m) [, y, mo, d, h, mi, se, ap, off] = m;
   else {
-    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i.exec(s);
-    if (m) [, mo, d, y, h, mi, se, ap] = m;
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i.exec(s);
+    if (m) { [, mo, d, y, h, mi, se, ap] = m; if (y.length === 2) y = `20${y}`; }
     else {
       m = /^([A-Z][a-z]{2})[a-z]* (\d{1,2}), (\d{4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/.exec(s);
       if (!m) return null;

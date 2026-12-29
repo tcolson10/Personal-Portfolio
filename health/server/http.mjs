@@ -1,3 +1,5 @@
+import { sha256 } from './crypto.mjs';
+
 export class HttpError extends Error {
   constructor(status, message, extra = {}) { super(message); this.status = status; Object.assign(this, extra); }
 }
@@ -17,8 +19,7 @@ export const redirect = (to, headers = new Headers()) => {
 export const html = (body, status = 200) => new Response(body, { status, headers: { ...PRIVATE_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP } });
 
 /** Reads at most `limit` bytes, whatever Content-Length claims. */
-export async function readJson(req, limit) {
-  if (!/^application\/json\b/i.test(req.headers.get('content-type') || '')) throw new HttpError(415, 'Send JSON.');
+export async function readText(req, limit) {
   if (Number(req.headers.get('content-length') || 0) > limit) throw new HttpError(413, 'That is too large.');
   const chunks = []; let size = 0;
   if (req.body) {
@@ -31,8 +32,12 @@ export async function readJson(req, limit) {
       chunks.push(value);
     }
   }
-  let data;
-  try { data = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '')); } catch { throw new HttpError(400, 'That is not valid JSON.'); }
+  return Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '');
+}
+export async function readJson(req, limit) {
+  if (!/^application\/json\b/i.test(req.headers.get('content-type') || '')) throw new HttpError(415, 'Send JSON.');
+  const text = await readText(req, limit); let data;
+  try { data = JSON.parse(text); } catch { throw new HttpError(400, 'That is not valid JSON.'); }
   if (!data || typeof data !== 'object') throw new HttpError(400, 'Expected a JSON object.');
   return data;
 }
@@ -45,7 +50,7 @@ export function cookies(req) {
   return out;
 }
 export async function rateLimit(db, key, max, seconds) {
-  const start = new Date(Math.floor(Date.now() / (seconds * 1000)) * seconds * 1000).toISOString();
-  const [r] = await db.query('insert into rate_limits(key, window_start, count) values ($1,$2,1) on conflict (key, window_start) do update set count = rate_limits.count + 1 returning count', [key, start]);
-  if (r.count > max) throw new HttpError(429, 'Too many requests. Try again shortly.', { retryAfter: seconds });
+  const window = Math.floor(Date.now() / (seconds * 1000)); const path = `health_limits/${sha256(`${key}|${window}`).slice(0, 40)}`;
+  const n = await db.tx(async (t) => { const c = ((await t.get(path))?.n || 0) + 1; t.set(path, { n: c, exp: (window + 2) * seconds * 1000 }); return c; });
+  if (n > max) throw new HttpError(429, 'Too many requests. Try again shortly.', { retryAfter: seconds });
 }

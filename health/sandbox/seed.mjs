@@ -1,9 +1,9 @@
 // Synthetic data for previews and tests. Not based on any real person or place:
 // the routes float in the open Pacific. Never loaded in production.
-import { randomUUID } from 'node:crypto';
-import { openMemory, migrate } from '../server/db.mjs';
+import { openMemory } from '../server/db.mjs';
 import { sha256 } from '../server/crypto.mjs';
-import { addDays, localDate, localParts, weekStart, zonedToUtc, TZ } from '../shared/dates.mjs';
+import { mergeDays } from '../server/body.mjs';
+import { addDays, localDate, weekStart, zonedToUtc } from '../shared/dates.mjs';
 
 export const SANDBOX_TOKEN = 'sandbox-session-synthetic-data-only';
 export const SANDBOX_OWNER = 'sandbox:demo';
@@ -28,53 +28,41 @@ export function makeTrack(distance, seconds, seed) {
   return { t, d, lat, lng, ele, hr, cad };
 }
 
-export async function openSandbox(now = Date.now()) {
-  const db = await openMemory();
-  await migrate(db);
-  await seed(db, now);
-  return db;
+/** Google's polyline format, the reverse of decodePolyline. */
+export function encodePolyline(lat, lng) {
+  let out = ''; let a = 0; let b = 0;
+  const put = (v) => { let x = v < 0 ? ~(v << 1) : v << 1; while (x >= 32) { out += String.fromCharCode((32 | (x & 31)) + 63); x >>= 5; } out += String.fromCharCode(x + 63); };
+  lat.forEach((v, i) => { const y = Math.round(v * 1e5); const x = Math.round(lng[i] * 1e5); put(y - a); put(x - b); a = y; b = x; });
+  return out;
 }
-export async function seed(db, now) {
-  const today = localDate(now); const rnd = prng(262);
-  await db.query("insert into owners(id, provider, provider_user_id) values ($1,'sandbox','demo')", [SANDBOX_OWNER]);
-  await db.query("insert into sessions(token_hash, owner_id, expires_at) values ($1,$2, now() + interval '30 days')", [sha256(SANDBOX_TOKEN), SANDBOX_OWNER]);
-  await db.query('insert into preferences(owner_id, data) values ($1,$2)', [SANDBOX_OWNER, JSON.stringify({ reference: { weight: 80, bodyFat: 20, muscle: 60 } })]);
-  await db.query("insert into goals(id, owner_id, kind, data) values ($1,$2,'weekly_distance',$3)", [randomUUID(), SANDBOX_OWNER, JSON.stringify({ value: 40233.6, unit: 'meters' })]);
 
-  const addRun = async (date, time, distance, pace, extra = {}) => {
-    const start = zonedToUtc(date, time, TZ);
-    if (Date.parse(start) > now - 7200000) return;
-    const moving = Math.round(distance * pace); const indoor = extra.sport === 'Treadmill';
-    const track = !indoor && date > addDays(today, -120) ? makeTrack(distance, moving, Math.round(distance) + Number(date.slice(-2))) : null;
-    await db.query(`insert into runs(id, owner_id, source, source_id, name, sport_type, indoor, start_at, local_date, local_time, timezone, distance_m, moving_s, elapsed_s, elev_gain_m, avg_hr, max_hr, avg_cadence, provider_kind, track)
-      values ($1,$2,'sample',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
-    [randomUUID(), SANDBOX_OWNER, start, extra.name || 'Easy loop', extra.sport || 'Run', indoor, start, date, time, TZ, distance, moving, moving + Math.round(rnd() * 90), indoor ? null : Math.round(distance / 110), extra.noHr ? null : 142 + Math.round(rnd() * 14), extra.noHr ? null : 168, 170, extra.kind || 'easy', track ? JSON.stringify(track) : null]);
+export async function openSandbox(now = Date.now()) { const db = openMemory(); await seed(db, now); return db; }
+export async function seed(db, now) {
+  const today = localDate(now); const rnd = prng(262); const at = `health/${SANDBOX_OWNER}`; const months = {}; let id = 0;
+  await db.set(`health_sessions/${sha256(SANDBOX_TOKEN)}`, { owner: SANDBOX_OWNER, exp: now + 30 * 86400000 });
+  const addRun = async (date, time, distance, pace, { name = 'Easy loop', indoor = false } = {}) => {
+    const start = zonedToUtc(date, time); if (Date.parse(start) > now - 7200000) return;
+    const moving = Math.round(distance * pace); const track = indoor ? null : makeTrack(distance, moving, Math.round(distance) + Number(date.slice(-2))); id += 1;
+    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null };
+    await db.set(`${at}/tracks/${id}`, { at: now, json: JSON.stringify(track) });
   };
   const first = weekStart(addDays(today, -7 * 30));
   for (let w = 0; w <= 30; w += 1) {
     const wk = addDays(first, w * 7); const cut = w % 4 === 3 ? 0.75 : 1; const base = (4200 + w * 95) * cut; const pace = 0.372 - w * 0.0011;
     await addRun(addDays(wk, 1), '06:40:00', base + rnd() * 900, pace + rnd() * 0.012);
-    if (w % 5 !== 4) await addRun(addDays(wk, 3), '18:10:00', base * 1.15 + rnd() * 700, pace - 0.012 + rnd() * 0.012, w % 3 === 0 ? { name: 'Cruise intervals', kind: 'workout' } : {});
-    if (w % 6 === 2) await addRun(addDays(wk, 4), '12:05:00', 4800, pace + 0.01, { name: 'Treadmill miles', sport: 'Treadmill', noHr: true });
-    if (w === 24) await addRun(addDays(wk, 5), '08:00:00', 10040, 0.302, { name: 'Harbor 10K', kind: 'race' });
-    else await addRun(addDays(wk, 5), '07:30:00', (6400 + w * 390) * cut, pace + 0.014, { name: 'Long run', kind: 'long' });
+    if (w % 5 !== 4) await addRun(addDays(wk, 3), '18:10:00', base * 1.15 + rnd() * 700, pace - 0.012 + rnd() * 0.012, w % 3 === 0 ? { name: 'Cruise intervals' } : {});
+    if (w % 6 === 2) await addRun(addDays(wk, 4), '12:05:00', 4800, pace + 0.01, { name: 'Treadmill miles', indoor: true });
+    if (w === 24) await addRun(addDays(wk, 5), '08:00:00', 10040, 0.302, { name: 'Harbor 10K' });
+    else await addRun(addDays(wk, 5), '07:30:00', (6400 + w * 390) * cut, pace + 0.014, { name: 'Long run' });
   }
-  let weight = 82.4;
+  for (const [m, runs] of Object.entries(months)) await db.set(`${at}/runs/${m}`, { at: now, runs });
+  const days = {}; let weight = 82.4;
   for (let i = 200; i >= 0; i -= 1) {
-    weight += -0.012 + (rnd() - 0.5) * 0.05;
-    if (rnd() < 0.38 && i) continue;
-    const date = addDays(today, -i); const time = `06:${String(10 + Math.floor(rnd() * 40)).padStart(2, '0')}:00`; const at = zonedToUtc(date, time, TZ);
-    if (Date.parse(at) > now) continue;
-    const w = weight + (rnd() - 0.5) * 0.9; const bf = 21 - (200 - i) * 0.008 + (rnd() - 0.5) * 0.7;
-    for (const [type, value] of [['weight', w], ['body_fat', bf], ['muscle_mass', w * (1 - bf / 100) * 0.945]]) await db.query('insert into measurements(id, owner_id, type, value, measured_at, local_date, local_time, source, dedupe_key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [randomUUID(), SANDBOX_OWNER, type, Number(value.toFixed(2)), at, date, time, 'Sample scale', `sample|${at}`]);
+    weight += -0.012 + (rnd() - 0.5) * 0.05; const d = {}; const asleep = Math.round(390 + rnd() * 100);
+    if (rnd() > 0.38 || !i) { d.weight = Number((weight + (rnd() - 0.5) * 0.9).toFixed(2)); d.fat = Number((21 - (200 - i) * 0.008 + (rnd() - 0.5) * 0.7).toFixed(2)); }
+    if (i <= 90 && (rnd() > 0.12 || !i)) Object.assign(d, { sleep: asleep, deep: Math.round(asleep * 0.16), rem: Math.round(asleep * 0.22) });
+    if (Object.keys(d).length) days[addDays(today, -i)] = d;
   }
-  for (let i = 90; i >= 0; i -= 1) {
-    if (rnd() < 0.12) continue;
-    const wake = addDays(today, -i); const end = zonedToUtc(wake, '06:05:00', TZ);
-    if (Date.parse(end) > now) continue;
-    const asleep = Math.round(390 + rnd() * 100); const start = new Date(Date.parse(end) - (asleep + 25) * 60000).toISOString();
-    await db.query('insert into sleep(id, owner_id, wake_date, start_at, end_at, asleep_min, deep_min, rem_min, core_min, awake_min, score, source, dedupe_key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)', [randomUUID(), SANDBOX_OWNER, wake, start, end, asleep, Math.round(asleep * 0.16), Math.round(asleep * 0.22), Math.round(asleep * 0.62), 25, Math.round(66 + rnd() * 24), 'Sample watch', `sample|${wake}|main`]);
-    await db.query("insert into measurements(id, owner_id, type, value, measured_at, local_date, local_time, source, dedupe_key) values ($1,$2,'resting_hr',$3,$4,$5,'06:05:00','Sample watch',$6)", [randomUUID(), SANDBOX_OWNER, 50 + Math.round(rnd() * 6), end, wake, `sample|${end}`]);
-  }
+  await db.tx((t) => mergeDays(t, SANDBOX_OWNER, days));
+  await db.set(`${at}/state/phone`, { hash: null, last: now - 3 * 3600000, result: null });
 }
-export { localParts };

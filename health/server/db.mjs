@@ -1,44 +1,39 @@
-import { readdir, readFile } from 'node:fs/promises';
+// A small document store: get, set, patch, del, list and tx. Firestore in production, memory in the sandbox and tests.
+// Inside tx, every read comes before the first write. Firestore requires it, and the memory store enforces it.
 
-/** Common shape for both drivers: query(text, params) -> rows, tx(fn). */
-export async function openPg(url) {
-  const { default: pg } = await import('pg');
-  pg.types.setTypeParser(1082, (v) => v); // dates stay YYYY-MM-DD
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  const u = new URL(url);
-  u.searchParams.delete('sslmode'); // certificate checking is set explicitly below
-  const pool = new pg.Pool({ connectionString: u.toString(), max: 3, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, ssl: local ? false : { rejectUnauthorized: true } });
-  pool.on('error', () => {});
-  const wrap = (c) => ({ query: async (t, p) => (await c.query(t, p)).rows });
+export async function openFirestore(account) {
+  const { Firestore } = await import('@google-cloud/firestore');
+  const fs = new Firestore({ projectId: account.project_id, credentials: { client_email: account.client_email, private_key: account.private_key }, preferRest: true, ignoreUndefinedProperties: true });
+  return wrapFirestore(fs);
+}
+export function wrapFirestore(fs) {
+  const one = (s) => (s.exists ? s.data() : null); const many = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
   return {
-    ...wrap(pool),
-    async tx(fn) {
-      const c = await pool.connect();
-      try { await c.query('begin'); const r = await fn(wrap(c)); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); }
-    },
-    close: () => pool.end(),
+    get: async (p) => one(await fs.doc(p).get()), list: async (c) => many(await fs.collection(c).get()),
+    set: async (p, v) => { await fs.doc(p).set(v); }, del: async (p) => { await fs.doc(p).delete(); },
+    /** Changes top-level fields of a document that exists. Does nothing if it is gone. */
+    patch: async (p, v) => { try { await fs.doc(p).update(v); } catch (e) { if (e.code !== 5) throw e; } },
+    tx: (fn) => fs.runTransaction((t) => fn({ get: async (p) => one(await t.get(fs.doc(p))), list: async (c) => many(await t.get(fs.collection(c))), set: (p, v) => { t.set(fs.doc(p), v); }, del: (p) => { t.delete(fs.doc(p)); } })),
+    close: () => fs.terminate(),
   };
 }
 
-export async function openMemory() {
-  const { PGlite, types } = await import('@electric-sql/pglite');
-  const db = new PGlite({ parsers: { [types.DATE]: (v) => v } });
-  const wrap = (c) => ({ query: async (t, p) => (await c.query(t, p)).rows });
-  return { ...wrap(db), tx: (fn) => db.transaction((t) => fn(wrap(t))), exec: (s) => db.exec(s), close: () => db.close() };
-}
-
-export async function migrate(db, dir = new URL('../migrations/', import.meta.url)) {
-  await db.query('create table if not exists health_migrations (name text primary key, applied_at timestamptz not null default now())');
-  const done = new Set((await db.query('select name from health_migrations')).map((r) => r.name));
-  const applied = [];
-  for (const name of (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort()) {
-    if (done.has(name)) continue;
-    const sql = await readFile(new URL(name, dir), 'utf8');
-    await db.tx(async (t) => {
-      for (const stmt of sql.replace(/^\s*--.*$/gm, '').split(/;\s*(?:\n|$)/).map((s) => s.trim()).filter(Boolean)) await t.query(stmt);
-      await t.query('insert into health_migrations(name) values ($1)', [name]);
-    });
-    applied.push(name);
-  }
-  return applied;
+export function openMemory() {
+  const docs = new Map(); let queue = Promise.resolve();
+  const get = (p) => (docs.has(p) ? structuredClone(docs.get(p)) : null);
+  const list = (c) => [...docs.keys()].filter((k) => k.startsWith(`${c}/`) && !k.slice(c.length + 1).includes('/')).sort().map((k) => ({ id: k.slice(c.length + 1), ...get(k) }));
+  const set = (p, v) => { if (p.split('/').length % 2) throw new Error(`Not a document path: ${p}`); docs.set(p, JSON.parse(JSON.stringify(v))); };
+  return {
+    get: async (p) => get(p), list: async (c) => list(c), set: async (p, v) => set(p, v), del: async (p) => { docs.delete(p); },
+    patch: async (p, v) => { if (docs.has(p)) set(p, { ...get(p), ...v }); },
+    tx(fn) {
+      const run = async () => {
+        const writes = []; const read = (f) => async (p) => { if (writes.length) throw new Error('Read after write in a transaction'); return f(p); };
+        const r = await fn({ get: read(get), list: read(list), set: (p, v) => { writes.push(() => set(p, v)); }, del: (p) => { writes.push(() => docs.delete(p)); } });
+        writes.forEach((w) => w()); return r;
+      };
+      const next = queue.then(run, run); queue = next.catch(() => {}); return next;
+    },
+    close: async () => {},
+  };
 }

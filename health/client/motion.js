@@ -26,3 +26,9 @@ export function useWidth(initial = 600) {
   useLayoutEffect(() => { const fit = (n) => set(Math.max(240, Math.round(n))); fit(ref.current.clientWidth); const o = new ResizeObserver(([e]) => fit(e.contentRect.width)); o.observe(ref.current); return () => o.disconnect(); }, []);
   return [ref, w];
 }
+/** True from the first time the element is on screen, so an entrance plays when it can be seen. */
+export function useSeen(ref) {
+  const [seen, set] = useState(false);
+  useEffect(() => { if (!ref.current) return undefined; const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { set(true); io.disconnect(); } }, { threshold: 0.15 }); io.observe(ref.current); return () => io.disconnect(); }, [ref]);
+  return seen;
+}

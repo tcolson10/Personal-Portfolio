@@ -2,17 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as U from '../shared/units.mjs';
 import * as D from '../shared/dates.mjs';
-import { buildSplits, keyCheckpoints, racePhase } from '../shared/plan.mjs';
 import * as A from '../shared/analytics.mjs';
-import { coachVerdict } from '../shared/coach.mjs';
-import { allLines, linesFor, pickLine, situation, TONES } from '../shared/humor.mjs';
-import { compareRuns } from '../shared/dedupe.mjs';
+import { bodyNow } from '../shared/facts.mjs';
+import { LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
+import { parsePhone } from '../shared/phone.mjs';
 import * as V from '../shared/avatar.mjs';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not within ${e} of ${b}`);
-const race = { date: '2027-05-15', distance: 42195 };
 let id = 0;
-const run = (date, km, extra = {}) => { const s = D.zonedToUtc(date, extra.time || '07:00:00'); return { id: String(id++), sportType: 'Run', date, start: s, distance: km * 1000, moving: km * 360, elapsed: km * 365, kind: null, ...extra }; };
+const run = (date, km, extra = {}) => { const s = D.zonedToUtc(date, extra.time || '07:00:00'); return { id: String(id++), name: 'Loop', time: '07:00', date, start: s, distance: km * 1000, moving: km * 360, elapsed: km * 365, kind: null, ...extra }; };
 
 test('units convert and round only for display', () => {
   near(U.MARATHON_M / U.M_PER_MI, 26.2188, 1e-4);
@@ -24,26 +22,8 @@ test('units convert and round only for display', () => {
   assert.equal(U.parseDuration('3:59:59'), 14399); assert.equal(U.parseDuration('52:10'), 3130); assert.equal(U.parseDuration('1:75:00'), null); assert.equal(U.parseDuration('abc'), null);
 });
 
-test('splits reconcile exactly with 3:59:59', () => {
-  for (const step of [U.M_PER_MI, 1000, 5000]) for (const negativeSplit of [0, 0.02, -0.03]) {
-    const rows = buildSplits({ goalSeconds: 14399, negativeSplit, step });
-    assert.equal(rows.at(-1).cumulative, 14399);
-    assert.equal(rows.reduce((s, r) => s + r.segment, 0), 14399);
-    near(rows.reduce((s, r) => s + r.length, 0), 42195);
-    assert.ok(rows.every((r) => r.segment > 0));
-  }
-  const miles = buildSplits({ goalSeconds: 14399, step: U.M_PER_MI });
-  assert.equal(miles.length, 27); assert.ok(miles[26].partial); near(miles[26].length / U.M_PER_MI, 0.2188, 1e-4);
-  const k = keyCheckpoints({ goalSeconds: 14399, negativeSplit: 0.02 });
-  assert.equal(k.at(-1).cumulative, 14399);
-  assert.equal(k.find((x) => x.label === 'Halfway').cumulative, Math.round(7199.5 * 1.02));
-  assert.deepEqual(k.map((x) => x.label), ['5K', '10K', 'Halfway', '30K', '20 miles', 'Finish']);
-});
-
-test('calendar days ignore DST and race phases switch', () => {
+test('calendar days ignore DST', () => {
   assert.equal(D.daysBetween('2027-03-13', '2027-03-15'), 2);
-  assert.deepEqual(racePhase('2027-05-15', '2027-05-14'), { days: 1, phase: 'before' });
-  assert.equal(racePhase('2027-05-15', '2027-05-15').phase, 'raceday'); assert.equal(racePhase('2027-05-15', '2027-05-16').phase, 'after');
   assert.equal(D.localDate('2027-05-15T05:59:00Z'), '2027-05-14'); assert.equal(D.localDate('2027-05-15T06:00:00Z'), '2027-05-15');
   assert.equal(D.zonedToUtc('2027-01-10', '06:00'), '2027-01-10T13:00:00.000Z'); assert.equal(D.zonedToUtc('2027-06-10', '06:00'), '2027-06-10T12:00:00.000Z');
   assert.equal(D.zonedToUtc('2027-03-14', '02:30'), '2027-03-14T09:30:00.000Z');
@@ -64,74 +44,44 @@ test('weeks run Monday to Sunday and unknown history is not zero', () => {
   const w = A.weekly(runs, '2026-12-29', 5);
   assert.deepEqual(w.map((x) => x.distance), [0, 0, 10000, 15000, 0]); assert.deepEqual(w.map((x) => x.known), [false, false, true, true, true]);
   assert.equal(w[3].count, 3); assert.equal(A.rolling(runs, '2026-12-27', 7).distance, 15000); assert.equal(A.rolling([], '2026-12-27', 7).count, 0);
-  assert.equal(A.monthly(runs, '2026-12-29', 2)[1].distance, 25000);
-  assert.ok(!A.isRun({ sportType: 'Ride' }) && A.isRun({ sportType: 'TrailRun' }));
 });
 
-const m = (date, value, time = '07:00:00', type = 'weight') => ({ type, date, time, at: D.zonedToUtc(date, time), value, source: 'x' });
-test('daily rule, averages and percentage points', () => {
-  const s = A.dailySeries([m('2026-12-01', 81, '19:00:00'), m('2026-12-01', 80, '07:10:00'), m('2026-12-01', 80.5, '01:00:00'), m('2026-12-02', 82, '20:00:00')], 'weight');
-  assert.deepEqual(s.map((x) => [x.value, x.readings]), [[80, 3], [82, 1]]);
-  assert.equal(A.changeOver([{ date: '2026-12-29', value: 80 }], '2026-12-29').ok, false);
-  const days = [0, 1, 2, 28, 29, 30].map((d) => ({ date: D.addDays('2026-12-29', -d), value: d < 7 ? 19 : 21 }));
-  near(A.changeOver(days, '2026-12-29').delta, -2);
+const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420 }]));
+test('body numbers: averages, change, start and stale readings', () => {
+  const b = bodyNow(DAYS, '2026-12-29'); near(b.weight, 80); near(b.month, -2); near(b.start, 82); assert.equal(b.sleep.value, 420); assert.equal(b.fat, 20);
+  const old = bodyNow(DAYS, '2027-02-01'); assert.equal(old.weight, null); assert.equal(old.month, null); assert.equal(old.sleep, null); assert.equal(old.weighed, '2026-12-29');
+  assert.equal(A.changeOver([{ date: '2026-12-29', value: 80 }], '2026-12-29').ok, false); assert.equal(bodyNow({}, '2026-12-29').weight, null);
 });
 
-test('a run never pairs with a later weigh-in', () => {
-  const r = run('2026-12-10', 8);
-  assert.equal(A.weightVsPace([r], [m('2026-12-10', 80, '09:00:00')]).pairs.length, 0);
-  assert.equal(A.weightVsPace([r], [m('2026-12-10', 80, '06:00:00')]).pairs.length, 1);
-  assert.equal(A.weightVsPace([r], [m('2026-12-05', 80)]).pairs.length, 0);
-  const runs = Array.from({ length: 14 }, (_, i) => run(D.addDays('2026-11-01', i), 8));
-  const same = A.weightVsPace(runs, runs.map((x) => m(x.date, 80, '06:00:00')));
-  assert.equal(same.enough, false, 'repeated values are suppressed'); assert.equal(same.stats, null);
-  const sl = A.sleepVsPace([r], [{ wakeDate: '2026-12-10', asleepMin: 400, endAt: D.zonedToUtc('2026-12-10', '08:00') }]);
-  assert.equal(sl.pairs.length, 0);
+const RACE = { name: 'Ogden Marathon', date: '2027-05-15', distance: 42195, goalSeconds: 14399 };
+const facts = (runs, days = {}, today = '2026-12-29') => roastFacts({ runs, days, race: RACE, today });
+test('every roast can be told, reads cleanly and never guesses', () => {
+  const all = [facts([]), facts([run('2026-12-28', 4, { moving: 4 * 420, elapsed: 4 * 420 + 400, hr: 160, climb: 150, time: '06:00:00' }), run('2026-12-20', 25)], DAYS), facts([run('2026-12-10', 12, { moving: 12 * 330, indoor: true, time: '21:00:00' })], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 162 - x.weight, sleep: 300 }]))),
+    facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } })];
+  const told = new Set();
+  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length < 190, t); });
+  assert.deepEqual(LINES.map((l, i) => (told.has(i) ? null : l[0])).filter((x) => x !== null), [], 'lines nothing can trigger');
+  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill/i.test(l.toString())));
+});
+test('roasts do not repeat until all that fit are used up', () => {
+  const f = facts([run('2026-12-28', 8)], DAYS); const fit = LINES.filter(([n]) => n.split(' ').filter(Boolean).every((k) => f[k] != null)).length; const told = [];
+  for (let i = 0; i < fit; i += 1) told.push(pickRoast(f, told).id);
+  assert.equal(new Set(told).size, fit); assert.ok(fit > 40, `${fit} fit an ordinary day`);
+  const again = pickRoast(f, told).id; assert.ok(told.indexOf(again) < fit / 2, 'the oldest come back first');
 });
 
-test('sleep sources never add up, and naps stay apart', () => {
-  const n = A.nightly([{ wakeDate: '2026-12-01', asleepMin: 420, source: 'a' }, { wakeDate: '2026-12-01', asleepMin: 400, source: 'b' }, { wakeDate: '2026-12-01', asleepMin: 30, source: 'a', nap: true }], 'b');
-  assert.equal(n[0].asleepMin, 400); assert.equal(n[0].napMin, 30); assert.equal(n[0].alternatives, 1);
+test('phone: matching lists, one line per sample, and any date style', () => {
+  const r = parsePhone(['[weight dates]', '2026-12-28T06:30:00-07:00', 'Dec 29, 2026 at 6:31\u202fAM', '[weight lb]', '180.4', '181 lb', '[fat dates]', '2026-12-28T06:30:00-07:00', '[fat]', '0.185', '[sleep starts]', '2026-12-28T22:30:00-07:00', '2026-12-29T01:00:00-07:00', '[sleep ends]', '2026-12-29T01:00:00-07:00', '2026-12-29T06:00:00-07:00', '[sleep stages]', 'Core', 'REM'].join('\r\n'));
+  near(r.days['2026-12-28'].weight, 81.83); near(r.days['2026-12-29'].weight, 82.1, 0.01); near(r.days['2026-12-28'].fat, 18.5); assert.equal(r.days['2026-12-29'].sleep, 450); assert.equal(r.days['2026-12-29'].rem, 300); assert.equal(r.skipped, 0);
+  const l = parsePhone('[weight]\n12/29/26, 6:30 AM | 80 kg\n12/29/26, 9:00 PM | 90 kg\n[weight]\n12/29/26, 1:00 AM | 85 kg\n'); assert.equal(l.days['2026-12-29'].weight, 80, 'the first morning reading wins');
 });
-
-const today = '2026-12-29'; const now = '2026-12-29T18:00:00Z';
-const verdict = (runs, x = {}) => coachVerdict({ runs, race, goalSeconds: 14399, today, now, ...x });
-const block = (weeks, perWeek, km, longKm, end = today) => Array.from({ length: weeks }, (_, w) => [...Array.from({ length: perWeek - 1 }, (_, i) => run(D.addDays(end, -(w * 7 + i * 2 + 1)), km)), run(D.addDays(end, -(w * 7 + 6)), longKm)]).flat();
-
-test('coach: empty, thin, stale and no invented prediction', () => {
-  assert.equal(verdict([]).status, 'empty'); assert.equal(verdict([run('2026-12-28', 5)]).status, 'thin');
-  assert.equal(verdict(block(10, 4, 8, 20), { sync: { connected: true, lastSuccess: '2026-12-20T00:00:00Z' } }).status, 'stale');
-  assert.equal(verdict(block(10, 4, 8, 20)).projection, null);
+test('phone: bad input is reported, never guessed', () => {
+  const r = parsePhone('[weight dates]\n2026-12-28\n2026-12-29\n[weight lb]\n180\n[fat]\n2026-12-29 | 99\n2026-12-29 | x\nhello'); assert.deepEqual(r.days, {}); assert.equal(r.skipped, 4); assert.ok(r.problems.some((p) => /different lengths/.test(p)));
+  assert.equal(parsePhone('[weight]\n2026-12-29 | 180').skipped, 1, 'no unit, no weight'); assert.deepEqual(parsePhone('').days, {});
 });
-test('coach: a fast 5K does not buy endurance', () => {
-  const v = verdict([...block(10, 2, 4, 6), run('2026-12-20', 5, { kind: 'race', moving: 1200, elapsed: 1200 })]);
-  assert.equal(v.status, 'speed-only'); assert.equal(v.projection, null); assert.ok(v.missing.some((x) => /10K/.test(x)));
-});
-test('coach: easy pace is not read as a failed time trial', () => {
-  const slow = block(10, 4, 9, 20).map((r) => ({ ...r, moving: r.distance * 0.5 }));
-  assert.equal(verdict(slow).evidence.speed.state, 'missing'); assert.equal(verdict(slow).status, 'on-track');
-});
-test('coach: the taper is not punished, and full evidence projects a range', () => {
-  const t = '2027-05-08';
-  const runs = [...block(12, 5, 10, 29, '2027-04-24'), run('2027-04-10', 21.0975, { kind: 'race', moving: 6300, elapsed: 6300 })];
-  const v = verdict(runs, { today: t, now: `${t}T18:00:00Z` });
-  assert.ok(v.taper); assert.equal(v.evidence.volume.state, 'yes'); assert.equal(v.status, 'supported');
-  assert.ok(v.projection.fast < v.projection.slow); near(v.projection.fast, 6300 * 2 ** 1.06, 1);
-  assert.equal(verdict(runs, { today: '2027-05-15', now: '2027-05-15T12:00:00Z' }).status, 'raceday'); assert.equal(verdict(runs, { today: '2027-05-20', now: '2027-05-20T12:00:00Z' }).status, 'after');
-});
-test('humor fits the facts and stays off the body', () => {
-  assert.equal(situation(verdict([]), {}), 'empty');
-  assert.equal(situation(verdict(block(10, 4, 8, 20), { sync: { connected: true, lastSuccess: null } }), { daysSinceRun: 20 }), 'stale', 'an outage is never teased as laziness');
-  for (const tone of TONES) { const l = linesFor('building', tone); assert.equal(new Set(l.map((_, i) => pickLine('building', tone, i))).size, l.length); }
-  assert.ok(!allLines().some((l) => /\b(fat|weigh|skinny|heavy|belly|damn|hell|shit)/i.test(l)));
-});
-
-test('duplicates merge conservatively', () => {
-  const a = run('2026-12-10', 10); const s = Date.parse(a.start); const at = (min) => new Date(s + min * 60000).toISOString();
-  assert.equal(compareRuns(a, { ...a, start: at(1), distance: 10080 }), 'same');
-  assert.equal(compareRuns(a, { ...a, start: at(600) }), null, 'two runs on one day both count');
-  assert.equal(compareRuns(a, { ...a, start: at(10) }), 'review');
-  assert.equal(compareRuns({ ...a, externalId: '9' }, { ...a, start: at(900), externalId: '9' }), 'same');
+test('phone: two devices on one night are merged, not added', () => {
+  const line = (a, b, v) => `2026-12-${a}:00-07:00 | 2026-12-${b}:00-07:00 | ${v}`;
+  const r = parsePhone(['[sleep]', line('28T22:00', '29T05:00', 'Asleep'), line('28T22:10', '29T05:10', 'Core'), line('28T21:30', '29T06:00', 'In Bed'), line('29T13:00', '29T13:30', 'Core')].join('\n')); assert.equal(r.days['2026-12-29'].sleep, 430);
 });
 
 test('avatar stays connected and bounded at every extreme', () => {
@@ -143,10 +93,13 @@ test('avatar stays connected and bounded at every extreme', () => {
   for (let i = 0; i < 200; i += 1) {
     const p = V.pose('jog', i / 200);
     for (const l of [p.near, p.far]) {
-      near(Math.hypot(l.knee[0] - p.hip[0], l.knee[1] - p.hip[1]), V.RIG.thigh, 0.01); near(Math.hypot(l.knee[0] - l.ankle[0], l.knee[1] - l.ankle[1]), V.RIG.shin, 0.01);
-      if (l.planted) near(l.ankle[1] + V.RIG.ankle + Math.sin(Math.abs(l.tilt)) * (l.tilt > 0 ? V.TOE : V.HEEL), V.RIG.ground, 0.6);
+      near(Math.hypot(l.knee[0] - l.hip[0], l.knee[1] - l.hip[1]), V.RIG.thigh, 0.01); near(Math.hypot(l.knee[0] - l.ankle[0], l.knee[1] - l.ankle[1]), V.RIG.shin, 0.01);
+      if (l.planted) near(l.ankle[1] + V.RIG.ankle * Math.cos(l.tilt) + Math.sin(l.tilt) * (l.tilt > 0 ? V.TOE : V.HEEL), V.RIG.ground, 0.01, 'the shoe stays on the ground');
+      else assert.ok(l.ankle[1] + V.RIG.ankle * Math.cos(l.tilt) + Math.max(V.TOE * Math.sin(l.tilt), V.HEEL * Math.sin(l.tilt)) <= V.RIG.ground + 0.5, `foot through the road at ${i}`);
     }
     assert.ok(!(p.near.planted && p.far.planted), 'running has no double support');
   }
   const x = [0, 0.1, 0.2].map((p) => V.footPath(p).x); near(x[0] - x[1], x[1] - x[2], 1e-9);
+  let was = V.pose('jog', 0); for (let i = 1; i <= 400; i += 1) { const p = V.pose('jog', i / 400); for (const k of ['near', 'far']) assert.ok(Math.hypot(p[k].ankle[0] - was[k].ankle[0], p[k].ankle[1] - was[k].ankle[1]) < 2.2, `no jump at ${i}`); was = p; }
+  const mid = V.solve(V.mix(V.controls('stand', 0, 0), V.controls('jog', 0.3, 0), 0.5)); near(Math.hypot(mid.near.knee[0] - mid.near.hip[0], mid.near.knee[1] - mid.near.hip[1]), V.RIG.thigh, 0.01); assert.ok(V.solve(V.cheer(V.controls('stand', 0, 0), 1, 0)).nearArm.hand[1] < V.pose('stand', 0, 0).head[1], 'hands go above the head');
 });

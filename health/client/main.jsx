@@ -7,50 +7,47 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import './app.css';
 import { api } from './api.js';
-import { AppContext, useDerived } from './state.js';
+import { AppContext, cartoon, store, stored } from './state.js';
 import { MotionContext, useMedia } from './motion.js';
-import { Journey, ago } from './Journey.jsx';
+import { localDate } from '../shared/dates.mjs';
+import { Home } from './Home.jsx';
 import { Runs } from './Runs.jsx';
 import { RunDetail } from './RunDetail.jsx';
-import { Plan } from './Plan.jsx';
 import { Body } from './Body.jsx';
 import { Settings } from './Settings.jsx';
-import { AddDialog } from './Add.jsx';
-import { Button, Icon } from './ui.jsx';
+import { Button, ErrorNote, Icon, Link } from './ui.jsx';
+import { Confetti } from './Confetti.jsx';
 
-const NAV = [['/', 'journey', 'Journey'], ['/runs', 'runs', 'Runs'], ['/plan', 'plan', 'Race plan'], ['/body', 'body', 'Body'], ['/settings', 'settings', 'Settings']];
 const here = () => window.location.pathname.replace(/^\/health/, '').replace(/\/$/, '') || '/';
+const TITLES = { '/runs': 'Runs', '/body': 'Body', '/settings': 'Settings' };
 
 function App() {
-  const [data, setData] = useState(null); const [error, setError] = useState(''); const [path, setPath] = useState(here()); const [ui, setUiAll] = useState({}); const [add, setAdd] = useState(null); const [note, setNote] = useState(null); const [syncing, setSyncing] = useState(false); const [party, setParty] = useState(null); const scroll = useRef({}); const main = useRef(null);
-  const d = useDerived(data); const osReduced = useMedia('(prefers-reduced-motion: reduce)'); const reduced = osReduced || data?.prefs.motion === 'reduced';
-  const reload = useCallback(async () => { try { setData(await api('dashboard')); setError(''); } catch (e) { setError(e.message); } }, []);
-  useEffect(() => { reload(); const back = () => setPath(here()); window.addEventListener('popstate', back); const wake = () => { if (!document.hidden) reload(); }; document.addEventListener('visibilitychange', wake); return () => { window.removeEventListener('popstate', back); document.removeEventListener('visibilitychange', wake); }; }, [reload]);
+  const [data, setData] = useState(null); const [error, setError] = useState(''); const [path, setPath] = useState(here()); const [ui, setUiAll] = useState({}); const [note, setNote] = useState(null); const [syncing, setSyncing] = useState(false); const [party, setParty] = useState(null); const scroll = useRef({}); const main = useRef(null); const checked = useRef(0);
+  const [prefs, setPrefsAll] = useState(() => ({ units: 'imperial', motion: 'full', ...stored('prefs', {}) })); const osReduced = useMedia('(prefers-reduced-motion: reduce)'); const reduced = osReduced || prefs.motion === 'reduced';
+  const setPrefs = useCallback((p) => setPrefsAll((x) => { const n = { ...x, ...p }; store('prefs', n); return n; }), []);
+  const reload = useCallback(async () => { try { setData(await api('home')); setError(''); } catch (e) { setError(e.message); } }, []);
+  const toast = useCallback((text) => setNote({ text, id: Math.random() }), []);
   const go = useCallback((to) => { scroll.current[here()] = window.scrollY; if (to !== here()) window.history.pushState(null, '', `/health${to === '/' ? '' : to}`); setPath(to); }, []);
-  useEffect(() => { window.scrollTo(0, /^\/runs\/./.test(path) ? 0 : scroll.current[path] || 0); const n = NAV.find(([p]) => p !== '/' && path.startsWith(p)); document.title = n ? `${n[2]}, Trev’s Health` : 'Trev’s Health'; }, [path]);
-  useEffect(() => { if (data) document.documentElement.dataset.theme = data.prefs.theme; }, [data?.prefs.theme]);
+  const sync = useCallback(async (loud) => { setSyncing(true); try { const r = await api('strava/sync', { method: 'POST' }); await reload(); if (loud) toast(r.error ? 'Strava didn’t answer. It tries again on its own.' : 'Up to date.'); } catch (e) { if (loud) toast(e.message); } finally { setSyncing(false); } }, [reload, toast]);
+  useEffect(() => { reload(); const back = () => setPath(here()); const wake = () => { if (!document.hidden) reload(); }; window.addEventListener('popstate', back); document.addEventListener('visibilitychange', wake); return () => { window.removeEventListener('popstate', back); document.removeEventListener('visibilitychange', wake); }; }, [reload]);
+  // Opening the page is enough to bring in new runs. No button needed.
+  useEffect(() => { const s = data?.strava; if (!s || !['connected', 'limited'].includes(s.status) || Date.now() - checked.current < 600000) return; if (s.stale || !s.syncedAt || Date.parse(data.now) - s.syncedAt > 1200000) { checked.current = Date.now(); sync(false); } }, [data, sync]);
+  useEffect(() => { window.scrollTo(0, /^\/runs\/./.test(path) ? 0 : scroll.current[path] || 0); document.title = TITLES[path] ? `${TITLES[path]}, Trev’s Health` : 'Trev’s Health'; }, [path]);
   useEffect(() => { document.documentElement.toggleAttribute('data-reduced', reduced); }, [reduced]);
-  const toast = useCallback((text, undo) => setNote({ text, undo, id: Math.random() }), []);
-  useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), note.undo ? 9000 : 4500); return () => clearTimeout(t); }, [note]);
-  const savePrefs = useCallback(async (p) => { const before = data; setData((x) => ({ ...x, prefs: { ...x.prefs, ...p, avatar: { ...x.prefs.avatar, ...p.avatar }, reference: { ...x.prefs.reference, ...p.reference }, sources: { ...x.prefs.sources, ...p.sources } } })); try { const prefs = await api('preferences', { method: 'PUT', body: p }); setData((x) => ({ ...x, prefs })); } catch (e) { setData(before); toast(e.message); } }, [data, toast]);
-  const sync = useCallback(async () => { setSyncing(true); try { let r; let turns = 0; do { r = await api('strava/sync', { method: 'POST' }); turns += 1; await reload(); if (r.busy) await new Promise((ok) => setTimeout(ok, 3000)); } while (!r.done && !r.error && turns < 40); toast(r.error ? 'Sync paused. Settings has the details.' : 'Up to date.'); } catch (e) { toast(e.message); } finally { setSyncing(false); } }, [reload, toast]);
-  // Milestones already in the history when the app is first opened are recorded quietly.
-  useEffect(() => { if (!d || !d.runs.length || data.strava.importing) return; const fresh = d.milestones.filter((m) => !data.celebrated.includes(m.key)); if (!fresh.length) return; const recent = fresh.filter((m) => m.date >= new Date(Date.parse(data.now) - 7 * 864e5).toISOString().slice(0, 10)); if (recent.length && data.celebrated.length) setParty(recent[0]); setData((x) => ({ ...x, celebrated: [...x.celebrated, ...fresh.map((m) => m.key)] })); api('celebrated', { method: 'POST', body: { keys: fresh.map((m) => m.key) } }).catch(() => {}); }, [d, data]);
-  const ctx = useMemo(() => ({ data, d, prefs: data?.prefs, go, reload, toast, savePrefs, sync, syncing, ui, setUi: (k, v) => setUiAll((x) => ({ ...x, [k]: v })), openAdd: (tab, item) => setAdd({ tab, item }) }), [data, d, go, reload, toast, savePrefs, sync, syncing, ui]);
-  if (!data) return <div className="boot">{error ? <><p role="alert">{error}</p><Button onClick={reload}>Try again</Button></> : <p>Loading Trev’s Health…</p>}</div>;
-  const s = data.strava; const run = /^\/runs\/([\w-]+)$/.exec(path); const on = (p) => (p === '/' ? path === '/' : path.startsWith(p)); const chip = { sandbox: 'Sample data', disconnected: 'Strava not connected', reconnect: 'Reconnect Strava' }[s.status] || (syncing || s.importing ? 'Syncing…' : s.error ? `Sync paused, last ${ago(s.lastSuccess, data.now)}` : `Synced ${ago(s.lastSuccess, data.now)}`);
+  useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);
+  // A new longest run gets confetti, once. The first visit only takes note of the record.
+  useEffect(() => { if (!data?.runs.length) return; const top = data.runs.reduce((m, r) => (r.distance > m.distance ? r : m)); const was = stored('longest', null); if (was === null || top.distance > was) store('longest', top.distance); if (was !== null && top.distance > was && top.id === data.runs[0].id) setParty(top); }, [data]);
+  const ctx = useMemo(() => { if (!data) return null; const today = localDate(data.now); return { data, today, body: cartoon(data.days, today), prefs, setPrefs, go, reload, toast, sync, syncing, ui, setUi: (k, v) => setUiAll((x) => ({ ...x, [k]: v })) }; }, [data, prefs, setPrefs, go, reload, toast, sync, syncing, ui]);
+  if (!data) return <div className="boot">{error ? <><p role="alert">{error}</p><Button onClick={reload}>Try again</Button></> : <><Stripes /><p>Loading Trev’s Health…</p></>}</div>;
+  const run = /^\/runs\/([\w-]+)$/.exec(path);
   return <MotionContext.Provider value={reduced}><AppContext.Provider value={ctx}>
     <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current.focus(); }}>Skip to content</a>
-    {data.sandbox && <p className="sandbox-bar">Sandbox. Everything here is made up, and changes aren’t kept.</p>}
-    <header className="top"><button type="button" className="brand" onClick={() => go('/')} aria-label="Trev’s Health, home"><svg viewBox="0 0 60 32" aria-hidden="true"><path d="M14 0h12L11 32H-1zM31 0h12L28 32H16z" className="b1" /><path d="M48 0h12L45 32H33z" className="b2" /></svg><span>Trev’s Health</span></button>
-      <nav aria-label="Main">{NAV.map(([p, icon, name]) => <a key={p} href={`/health${p === '/' ? '' : p}`} aria-current={on(p) ? 'page' : undefined} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(p); }}><Icon name={icon} /><span>{name}</span></a>)}</nav>
-      <div className="top-end"><button type="button" className={`chip ${s.error || s.status === 'reconnect' ? 'warn' : ''}`} onClick={() => go('/settings')}>{chip}</button><button type="button" className="add-btn" aria-label="Add a run or reading" onClick={() => setAdd({ tab: 'file' })}><Icon name="plus" /></button></div></header>
-    <main id="main" ref={main} tabIndex={-1} key={run ? 'run' : path}>{error && <p className="error" role="alert"><Icon name="warn" size={18} />{error} Showing what was loaded earlier.</p>}
-      {run ? <RunDetail key={run[1]} id={run[1]} /> : path === '/runs' ? <Runs /> : path === '/plan' ? <Plan /> : path === '/body' ? <Body /> : path === '/settings' ? <Settings /> : <Journey />}</main>
-    {add && <AddDialog {...add} onClose={() => setAdd(null)} />}
-    {party && <div className="party" role="status"><Ribbons /><p>{party.label}!</p><Button onClick={() => { const id = party.runId; setParty(null); go(`/runs/${id}`); }}>See the run</Button><button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setParty(null)}><Icon name="close" /></button></div>}
-    <div className="toast-area" aria-live="polite">{note && <div className="toast" key={note.id}><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { const f = note.undo; setNote(null); f().catch((e) => toast(e.message)); }}>Undo</button>}</div>}</div>
+    {data.sandbox && <p className="sandbox-bar">Preview. Everything here is made up.</p>}
+    <header className="top"><Link to="/" className="brand" aria-label="Trev’s Health, home"><Stripes /><span>Trev’s Health</span></Link>{data.strava.status === 'reconnect' && <Link to="/settings" className="chip">Reconnect Strava</Link>}<Link to="/settings" className="icon-btn" aria-label="Settings"><Icon name="gear" /></Link></header>
+    <main id="main" ref={main} tabIndex={-1} key={path}><ErrorNote>{error}</ErrorNote>{run ? <RunDetail id={run[1]} /> : path === '/runs' ? <Runs /> : path === '/body' ? <Body /> : path === '/settings' ? <Settings /> : <Home />}</main>
+    {party && <><Confetti /><div className="party" role="status"><p>Longest run ever!</p><Button onClick={() => { setParty(null); go(`/runs/${party.id}`); }}>See it</Button><button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setParty(null)}><Icon name="close" /></button></div></>}
+    <div className="toast-area" aria-live="polite">{note && <div className="toast" key={note.id}>{note.text}</div>}</div>
   </AppContext.Provider></MotionContext.Provider>;
 }
-const Ribbons = () => <svg className="ribbons" viewBox="0 0 120 40" aria-hidden="true">{[8, 28, 48, 68, 88, 108].map((x, i) => <path key={x} d={`M${x} 0h7l-14 40h-7z`} className={i % 3 === 2 ? 'b2' : 'b1'} />)}</svg>;
+const Stripes = () => <svg className="stripes" viewBox="0 0 60 32" aria-hidden="true"><path d="M14 0h12L11 32H-1z" className="b1" /><path d="M31 0h12L28 32H16z" className="b1" /><path d="M48 0h12L45 32H33z" className="b2" /></svg>;
 createRoot(document.getElementById('app')).render(<App />);

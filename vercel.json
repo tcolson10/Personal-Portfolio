@@ -2,8 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/health.mjs": {
-      "maxDuration": 60,
-      "includeFiles": "{health/migrations/*.sql,node_modules/@electric-sql/pglite/dist/*.{wasm,data}}"
+      "maxDuration": 60
     }
   },
   "rewrites": [

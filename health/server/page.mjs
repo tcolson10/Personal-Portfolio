@@ -22,12 +22,13 @@ export function signInPage(ctx, code) {
   } else if (canSignIn(ctx.config)) {
     action = `<a class="strava-connect" href="/api/health/strava/connect"><img src="${A}/connect-with-strava.svg" alt="Connect with Strava" height="48"></a><p class="fine">Owner only. Signing in lets this app read the owner’s runs, including private ones, to show them here. It never writes to Strava. Access can be withdrawn and data deleted at any time in Settings. <a href="/health/privacy">Privacy</a></p>`;
   } else action = '<p class="gate-note">Sign-in isn’t available yet.</p>';
-  return shell('Trev’s Health: sign in', `<main class="gate"><div class="gate-card"><img src="${A}/icon.svg" alt="" width="72" height="72"><h1>Trev’s Health</h1><p>A private training journal.</p>${msg}${action}</div></main>`);
+  return shell('Trev’s Health: sign in', `<main class="gate"><div class="gate-card"><img src="${A}/icon.svg" alt="" width="72" height="72"><h1>Trev’s Health</h1><p>Private. One runner, zero mercy.</p>${msg}${action}</div></main>`);
 }
 export const privacyPage = () => shell('Trev’s Health: privacy', `<main class="gate"><article class="gate-card prose"><h1>Privacy</h1>
 <p>Trev’s Health is a private training journal with one user, its owner. No one else can sign in, and nothing in it is shared or sold.</p>
-<h2>What it collects</h2><p>With the owner’s permission it reads their running activities from the Strava API. The owner can also add runs, body measurements and sleep by file, by hand or from their phone.</p>
-<h2>How it is kept</h2><p>Strava data is a temporary copy, removed within seven days unless refreshed, and within 48 hours of being deleted on Strava. Access tokens are encrypted. No Strava data is sent to any AI system or analytics service. The site runs on Vercel with a managed Postgres database.</p>
+<h2>What it collects</h2><p>With the owner’s permission it reads their running activities from the Strava API. The owner’s own phone can also send their weight, body fat and sleep.</p>
+<h2>How it is kept</h2><p>Strava data is a temporary copy, removed within seven days unless refreshed, and within 48 hours of being deleted on Strava. Access tokens are encrypted. The site runs on Vercel and stores its data in Google Firestore.</p>
+<h2>AI</h2><p>If the owner switches it on, jokes are written by Anthropic’s Claude from the owner’s weight, body fat, sleep and race date. No Strava data is sent to any AI system or analytics service.</p>
 <h2>Withdrawing consent and deletion</h2><p>Disconnecting in Settings, or removing the app in Strava’s settings, ends access and deletes the Strava data held here. Settings confirms when deletion is complete.</p>
 <h2>Strava</h2><p>Strava may monitor and collect usage data about this app’s use of its API and use it for its own business purposes. Strava’s own privacy policy governs what Strava does.</p>
 <h2>Contact</h2><p>Use the contact section on <a href="https://www.trevorcolson.com/">trevorcolson.com</a>.</p><p><a href="/health">Back</a></p></article></main>`);
