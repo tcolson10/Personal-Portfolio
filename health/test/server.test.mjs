@@ -136,7 +136,49 @@ test('import: duplicates across sources collapse, undo works, two same-day runs 
   let d = await (await send('GET', '/api/health/dashboard', { cookie })).json(); assert.equal(d.runs.length, 2); assert.equal(d.runs.find((x) => x.stravaId === '1').source, 'gpx'); assert.equal((await (await send('POST', '/api/health/import', { cookie, body: { runs: [r(14)] } })).json()).skipped, 1);
   const k = await db.query("select id, source from runs where deleted_at is null and (source='strava' or source_id like '%T14%')"); await send('POST', '/api/health/runs/pair', { cookie, body: { a: k[0].id, b: k[1].id, decision: 'different' } }); d = await (await send('GET', '/api/health/dashboard', { cookie })).json(); assert.equal(d.runs.length, 3);
   assert.equal((await send('DELETE', `/api/health/import/${i.id}`, { cookie })).status, 200); d = await (await send('GET', '/api/health/dashboard', { cookie })).json(); assert.equal(d.runs.length, 1);
-  assert.equal((await send('POST', '/api/health/import', { cookie, body: { runs: [r(14, { source: 'strava' })] } })).status, 400); assert.equal((await send('POST', '/api/health/import', { cookie, body: { runs: [r(14, { sportType: 'Ride' })] } })).status, 400);
+  assert.equal((await (await send('POST', '/api/health/import', { cookie, body: { runs: [r(15, { source: 'strava' }), r(15, { sportType: 'Ride' }), null] } })).json()).rejected, 3); assert.equal(await count('runs', "source_id like '%T15%'"), 0);
+});
+const CTX = () => ({ config: loadConfig(ENV), db, fetch: (...a) => fake.fetch(...a) });
+const post = async (path, cookie, body) => { const r = await send('POST', `/api/health/${path}`, { cookie, body }); return { status: r.status, ...await r.json() }; };
+test('import: a shared timestamp or one bad row never blocks the rest', async () => {
+  const { cookie } = await signIn(); const w = (value, x) => ({ type: 'weight', value, source: 'T', ...x });
+  let r = await post('import', cookie, { measurements: [w(80, { at: '2026-11-01T14:01:00Z' }), w(81, { at: '2026-11-01T14:01:00Z' }), w(80, { date: '2026-11-02' }), w(80, { date: '2026-11-02' })] }); assert.equal(r.status, 201); assert.equal(r.added, 2); assert.equal(r.skipped, 2);
+  const run = (x) => ({ source: 'strava_export', sportType: 'Run', distance: 5000, moving: 1500, ...x }); r = await post('import', cookie, { runs: [run({ start: '2026-11-03T14:00:00Z' }), run({ start: '2026-11-04T14:00:00Z', distance: 0.6 })] }); assert.equal(r.added, 1); assert.equal(r.rejected, 1); assert.match(r.reason, /Distance/);
+});
+test('a deleted manual reading can be entered again, and a repeat is reported', async () => {
+  const { cookie } = await signIn(); const items = [{ type: 'weight', at: '2026-11-05T14:00:00Z', value: 80 }]; const live = () => count('measurements', "deleted_at is null and local_date='2026-11-05'");
+  const a = await post('measurements', cookie, { items }); await send('DELETE', `/api/health/measurements/${a.ids[0]}`, { cookie }); const b = await post('measurements', cookie, { items }); assert.equal(b.status, 201); assert.equal(await live(), 1); assert.equal((await post('measurements', cookie, { items })).status, 409); assert.equal(await live(), 1);
+});
+test('sleep: undo keeps a night the phone sent, and split nights add up once', async () => {
+  const { cookie } = await signIn(); const { insertSleep, cleanSleep } = await import('../server/store.mjs'); const phone = (s) => insertSleep(db, 'strava:777', [cleanSleep(s)], null, false);
+  const night = (wakeDate, startAt, endAt, asleepMin) => ({ wakeDate, startAt, endAt, asleepMin, coreMin: asleepMin, source: 'W' }); const get = async (d) => (await db.query('select asleep_min, core_min, start_at, end_at from sleep where wake_date=$1 and deleted_at is null', [d]))[0];
+  await phone(night('2026-11-06', '2026-11-06T06:00:00Z', '2026-11-06T13:30:00Z', 300)); const i = await post('import', cookie, { sleep: [night('2026-11-06', '2026-11-06T06:00:00Z', '2026-11-06T13:30:00Z', 420)] }); assert.equal(i.added, 1); await send('DELETE', `/api/health/import/${i.id}`, { cookie }); assert.equal((await get('2026-11-06'))?.asleep_min, 420);
+  const j = await post('import', cookie, { sleep: [night('2026-11-08', '2026-11-08T06:00:00Z', '2026-11-08T13:30:00Z', 300)] }); await phone(night('2026-11-08', '2026-11-08T06:00:00Z', '2026-11-08T13:30:00Z', 400)); await send('DELETE', `/api/health/import/${j.id}`, { cookie }); assert.equal((await get('2026-11-08'))?.asleep_min, 400, 'the phone owns it now');
+  const parts = [night('2026-11-07', '2026-11-07T06:00:00Z', '2026-11-07T09:00:00Z', 180), night('2026-11-07', '2026-11-07T09:05:00Z', '2026-11-07T13:30:00Z', 265)]; for (const p of [...parts, ...parts]) await phone(p);
+  const n = await get('2026-11-07'); assert.equal(n.asleep_min, 445); assert.equal(n.core_min, 445); assert.equal(new Date(n.end_at) - new Date(n.start_at), 7.5 * 3600000);
+});
+test('disconnecting stops a sync that is already waiting on Strava', async () => {
+  fake.list = [act(1), act(2)]; const { cookie } = await signIn(); const { syncStrava, processEvents } = await import('../server/strava.mjs'); await post('celebrated', cookie, { keys: ['longest:2026-12-02:50'] });
+  const real = fake.fetch; const held = async (match, start) => { let go; let at; const gate = new Promise((r) => { go = r; }); const hit = new Promise((r) => { at = r; }); fake.fetch = async (u, o) => { const r = await real(u, o); if (String(u).includes(match)) { at(); await gate; } return r; }; const job = start(); await hit; assert.equal((await post('strava/disconnect', cookie, {})).revoked, true); go(); const out = await job; fake.fetch = real; return out; };
+  const r = await held('/athlete/activities', () => syncStrava(CTX(), 'strava:777')); assert.equal(r.error, 'not_connected'); assert.equal(await count('runs', "source='strava'"), 0); assert.equal(await count('celebrated'), 0);
+  await signIn(); await db.query("insert into webhook_events(dedupe_key, object_type, object_id, aspect, event_time) values ('race','activity','1','update',now())"); await held('/activities/1', () => processEvents(CTX())); assert.equal(await count('runs', "source='strava'"), 0); await db.query("delete from webhook_events where dedupe_key='race'");
+});
+test('fetched detail never outlives seven days, whatever the sync does', async () => {
+  fake.list = [act(1), act(2)]; const { cookie } = await signIn(); const { syncStrava, purgeExpired } = await import('../server/strava.mjs'); const [{ id }] = await db.query("select id from runs where source='strava' and source_id='1'"); const open = async () => (await send('GET', `/api/health/runs/${id}`, { cookie })).json(); const age = (d) => db.query(`update runs set detail_at=now()-interval '${d} days', best_efforts='[]' where id=$1`, [id]); const kept = () => count('runs', `id='${id}' and (track is not null or best_efforts is not null or detail_at is not null)`);
+  assert.ok((await open()).track); await syncStrava(CTX(), 'strava:777'); assert.equal(await kept(), 1, 'recent detail is kept'); await age(8); await syncStrava(CTX(), 'strava:777'); assert.equal(await kept(), 0); await open(); await age(6.5); await purgeExpired(db); assert.equal(await kept(), 0);
+  await open(); await age(8); fake.fail = () => new Response('{}', { status: 500 }); const x = await open(); fake.fail = null; assert.equal(x.track, null, 'old detail is not shown when Strava is down'); assert.ok(x.notice);
+});
+test('a run the list skipped is looked up before it is removed', async () => {
+  fake.list = [act(1), act(2)]; await signIn(); const { syncStrava } = await import('../server/strava.mjs'); const real = fake.fetch; fake.fetch = async (u, o) => (String(u).includes('/athlete/activities') ? new Response(JSON.stringify(String(u).endsWith('page=1') ? [act(1)] : [])) : real(u, o));
+  await syncStrava(CTX(), 'strava:777'); assert.equal(await count('runs', "source='strava'"), 2); fake.list = [act(1)]; await syncStrava(CTX(), 'strava:777'); fake.fetch = real; assert.equal(await count('runs', "source='strava'"), 1);
+});
+test('a lost encryption key cannot stop deletion, and disconnect says so', async () => {
+  fake.list = [act(1), act(2)]; const { cookie } = await signIn(); await db.query("update runs set expires_at=now()-interval '1 day' where source='strava' and source_id='1'"); const lost = createApp({ db, config: loadConfig({ ...ENV, TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64') }), fetch: (...a) => fake.fetch(...a), log: (l) => logs.push(l) });
+  assert.equal((await lost(new Request(`${ORIGIN}/api/health/cron/morning`, { headers: { authorization: 'Bearer cron-secret-value' } }))).status, 200); assert.equal(await count('runs', 'expires_at < now()'), 0); assert.equal(await count('connections', "status='reconnect' and last_error='token_unreadable'"), 1);
+  const r = await lost(new Request(`${ORIGIN}/api/health/strava/disconnect`, { method: 'POST', headers: { cookie, origin: ORIGIN, 'x-trevs-health': '1', 'content-type': 'application/json' }, body: '{}' })); assert.deepEqual(await r.json(), { ok: true, revoked: false }); assert.equal(await count('runs', "source='strava'"), 0);
+});
+test('declining the activity permission leaves a working connection alone', async () => {
+  await signIn(); const [a] = await db.query('select status, refresh_token_enc from connections'); assert.equal((await signIn('read')).r.headers.get('location'), '/health?s=scope'); const [b] = await db.query('select status, refresh_token_enc from connections'); assert.deepEqual(b, a);
 });
 test('export leaves Strava out, disconnect purges, erase needs confirmation, sign-out ends the session', async () => {
   fake.list = [act(1)]; const { cookie } = await signIn(); await send('POST', '/api/health/runs', { cookie, body: { name: 'Mine', sportType: 'Run', start: '2026-12-20T14:00:00Z', distance: 3000, moving: 1000 } });

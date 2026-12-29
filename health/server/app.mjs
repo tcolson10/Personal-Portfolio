@@ -59,7 +59,7 @@ export function createApp(deps = {}) {
 }
 const PROVIDER = {
   rate_limited: 'Strava’s request limit was reached. It will resume on its own.', reconnect: 'Strava access ended. Connect again in Settings.', not_connected: 'Strava isn’t connected.',
-  unreachable: 'Strava can’t be reached right now.', unavailable: 'Strava is having trouble right now.', refresh_failed: 'Strava is having trouble right now.', missing_permission: 'Strava didn’t give permission for this run.', revoke_failed: 'Strava didn’t confirm the disconnect. Please try again.',
+  unreachable: 'Strava can’t be reached right now.', unavailable: 'Strava is having trouble right now.', refresh_failed: 'Strava is having trouble right now.', token_unreadable: 'The saved Strava access can’t be read. Connect again in Settings.', missing_permission: 'Strava didn’t give permission for this run.', revoke_failed: 'Strava didn’t confirm the disconnect. Please try again.',
 };
 
 async function route(ctx, req, url, p, getDb) {
@@ -85,14 +85,17 @@ async function route(ctx, req, url, p, getDb) {
   if (p[0] === 'cron' && m === 'GET' && p.length <= 2) {
     if (!safeEqual(req.headers.get('authorization') || '', config.cronSecret ? `Bearer ${config.cronSecret}` : '')) throw new HttpError(401, 'Not authorized.');
     ctx.db = await getDb();
-    const events = await strava.processEvents(ctx, 50);
-    const [c] = await ctx.db.query("select owner_id from connections where provider='strava' and status in ('connected','limited') limit 1");
-    const sync = c ? await strava.syncStrava(ctx, c.owner_id, { maxPages: 25 }) : null;
+    // Deletion comes first, so no provider problem or timeout can postpone it.
     await strava.purgeExpired(ctx.db);
     await ctx.db.query("delete from webhook_events where received_at < now() - interval '30 days'");
     await ctx.db.query("delete from rate_limits where window_start < now() - interval '2 days'");
     await ctx.db.query('delete from sessions where expires_at < now()');
     await ctx.db.query("delete from measurements where deleted_at < now() - interval '30 days' and source = 'manual'");
+    let failed = null; let events = 0; let sync = null;
+    try { events = await strava.processEvents(ctx, 50); } catch (e) { failed = e; }
+    const [c] = await ctx.db.query("select owner_id from connections where provider='strava' and status in ('connected','limited') limit 1");
+    if (c) sync = await strava.syncStrava(ctx, c.owner_id, { maxPages: 25 });
+    if (failed) throw failed;
     return json({ ok: true, events, done: sync?.done ?? null });
   }
   if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); return json(await ingest(ctx, req)); }
@@ -130,7 +133,8 @@ async function route(ctx, req, url, p, getDb) {
   if (is('GET', 'runs', '*')) {
     let r = await store.findRun(ctx, owner, p[1]);
     let notice = null;
-    if (r.source === 'strava' && !r.detail_at) {
+    if (r.source === 'strava' && strava.detailStale(r)) {
+      r = { ...r, track: null, best_efforts: null };
       try { r = { ...r, ...(await strava.fetchDetail(ctx, owner, r)) }; } catch (e) { if (!(e instanceof strava.ProviderError)) throw e; notice = PROVIDER[e.code] || PROVIDER.unavailable; }
     }
     const line = !r.track?.lat && r.polyline ? decodePolyline(r.polyline) : null;
@@ -149,15 +153,16 @@ async function route(ctx, req, url, p, getDb) {
     if (!list.length) throw new HttpError(400, 'Enter at least one value.');
     // A second manual entry at the same moment is a deliberate one, so each gets its own key.
     for (const x of list) x.dedupe_key += `|${x.id}`;
-    await ctx.db.tx((t) => store.insertMeasures(t, owner, list, null, false));
-    return json({ ids: list.map((x) => x.id) }, 201);
+    const saved = await ctx.db.tx((t) => store.insertMeasures(t, owner, list, null, true));
+    if (!saved.length) throw new HttpError(409, 'That reading is already here.');
+    return json({ ids: saved.map((x) => x.id), duplicates: list.length - saved.length }, 201);
   }
   if (is('PATCH', 'measurements', '*')) return json(await store.correctMeasure(ctx, owner, p[1], await body()));
   if (is('POST', 'sleep')) {
     const s = store.cleanSleep(await body(), 'manual');
-    const n = await store.insertSleep(ctx.db, owner, [s], null, true);
-    if (!n) throw new HttpError(409, 'There is already a manual entry for that night. Edit it instead.');
-    return json({ id: s.id }, 201);
+    const [saved] = await store.insertSleep(ctx.db, owner, [s], null, true);
+    if (!saved) throw new HttpError(409, 'There is already a manual entry for that night. Edit it instead.');
+    return json({ id: saved.id }, 201);
   }
   if (is('PATCH', 'sleep', '*')) return json(await store.saveSleep(ctx, owner, p[1], await body()));
   if (['runs', 'measurements', 'sleep'].includes(p[0])) {
@@ -177,8 +182,8 @@ async function route(ctx, req, url, p, getDb) {
   if (is('POST', 'erase')) {
     const b = await body();
     if (b.confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.');
-    if (b.scope === 'all' && !config.sandbox) await disconnect(ctx, owner);
-    return json(await store.eraseData(ctx, owner, b.scope));
+    const revoked = b.scope === 'all' && !config.sandbox ? await disconnect(ctx, owner) : true;
+    return json({ ...await store.eraseData(ctx, owner, b.scope), revoked });
   }
   if (is('POST', 'devices')) return json(await createDevice(ctx, owner, await body()), 201);
   if (is('DELETE', 'devices', '*')) return json(await revokeDevice(ctx, owner, p[1]));
@@ -189,15 +194,17 @@ async function route(ctx, req, url, p, getDb) {
     if (job?.state !== 'running') await rateLimit(ctx.db, `sync:${owner}`, 1, 60);
     return json(await strava.syncStrava(ctx, owner));
   }
-  if (is('POST', 'strava', 'disconnect')) { await disconnect(ctx, owner); return json({ ok: true }); }
+  if (is('POST', 'strava', 'disconnect')) return json({ ok: true, revoked: await disconnect(ctx, owner) });
   throw new HttpError(404, 'Not found.');
 }
 
+/** Returns false when the saved token can't be read, so the owner knows to remove the app at Strava too. */
 async function disconnect(ctx, owner) {
-  let token = null;
-  try { token = await strava.currentToken(ctx, owner); } catch (e) { if (!(e instanceof strava.ProviderError) || !['not_connected', 'reconnect'].includes(e.code)) throw e; }
+  let token = null; let revoked = true;
+  try { token = await strava.currentToken(ctx, owner); } catch (e) { if (!(e instanceof strava.ProviderError) || !['not_connected', 'reconnect', 'token_unreadable'].includes(e.code)) throw e; revoked = e.code !== 'token_unreadable'; }
   if (token) await strava.revoke(ctx, token);
   await strava.purgeStrava(ctx.db, owner);
+  return revoked;
 }
 
 async function callback(ctx, req, url) {

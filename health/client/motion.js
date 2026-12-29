@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export const MotionContext = createContext(false);
 export const useReduced = () => useContext(MotionContext);
@@ -22,6 +22,7 @@ export function useTicker(ref, tick, active = true) {
 }
 export function useWidth(initial = 600) {
   const ref = useRef(null); const [w, set] = useState(initial);
-  useEffect(() => { const o = new ResizeObserver(([e]) => set(Math.max(240, Math.round(e.contentRect.width)))); o.observe(ref.current); return () => o.disconnect(); }, []);
+  // Before the first paint, so a chart is never briefly wider than the phone.
+  useLayoutEffect(() => { const fit = (n) => set(Math.max(240, Math.round(n))); fit(ref.current.clientWidth); const o = new ResizeObserver(([e]) => fit(e.contentRect.width)); o.observe(ref.current); return () => o.disconnect(); }, []);
   return [ref, w];
 }

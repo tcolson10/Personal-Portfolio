@@ -45,7 +45,7 @@ test('a manual run with a hostile name is stored as text, then deleted and undon
 });
 test('a scale file is previewed before it is saved', async ({ page }, info) => {
   const yr = 2010 + ['phone', 'tablet', 'desktop', 'phone-webkit'].indexOf(info.project.name); await page.getByRole('button', { name: 'Add a run or reading' }).click();
-  await page.locator('input[type=file]').setInputFiles([{ name: 'scale.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFFTime of Measurement,Weight(lb),Body Fat(%),BMI\n"01/05/${yr}, 06:30:00 AM",170.0,18.5,22\nbad,1,2,3`) }, { name: 'x.gpx', mimeType: 'text/xml', buffer: Buffer.from('<!DOCTYPE a><gpx/>') }]);
+  await page.locator('input[type=file]').setInputFiles([{ name: 'scale.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFFTime of Measurement,Weight(lb),Body Fat(%),BMI\n"01/${String(5 + info.repeatEachIndex).padStart(2, '0')}/${yr}, 06:30:00 AM",170.0,18.5,22\nbad,1,2,3`) }, { name: 'x.gpx', mimeType: 'text/xml', buffer: Buffer.from('<!DOCTYPE a><gpx/>') }]);
   const box = page.getByRole('dialog'); await expect(box.getByText('Not used: BMI')).toBeVisible(); await expect(box.getByText('1 rows left out')).toBeVisible(); await expect(box.getByText(/DOCTYPE/)).toBeVisible(); await box.getByRole('button', { name: 'Save 2 items' }).click(); await expect(page.getByText(/2 added/)).toBeVisible();
 });
 test('cartoon lab moves the figure and writes nothing', async ({ page }) => {

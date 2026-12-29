@@ -174,20 +174,22 @@ const saveNote = (t, owner, key, { note, kind }) => t.query('insert into run_not
 /** The same weigh-in often arrives twice, once from the scale app and once from Apple Health. */
 const sameReading = (a, b) => a.type === b.type && a.measured_at && b.measured_at && Math.abs(Date.parse(a.measured_at) - Date.parse(b.measured_at)) <= 60000 && Math.abs(a.value - b.value) <= 0.1;
 export async function insertMeasures(t, owner, list, batch, restore) {
-  const last = new Map(); const unique = [];
+  const last = new Map(); const unique = []; const keys = new Set();
   for (const m of [...list].sort((a, b) => ((a.measured_at || '') < (b.measured_at || '') ? -1 : 1))) {
     const prev = last.get(m.type);
     if (prev && sameReading(prev, m)) continue;
-    last.set(m.type, m); unique.push(m);
+    // One insert can't touch the same row twice, so readings that share a key keep the first.
+    const key = `${m.type}|${m.dedupe_key}`;
+    if (keys.has(key)) continue;
+    keys.add(key); last.set(m.type, m); unique.push(m);
   }
-  const rows = await t.query(`insert into measurements(id, owner_id, type, value, measured_at, local_date, local_time, source, dedupe_key, batch_id)
+  return t.query(`insert into measurements(id, owner_id, type, value, measured_at, local_date, local_time, source, dedupe_key, batch_id)
     select x.id, $1, x.type, x.value, x.measured_at, x.local_date, x.local_time, x.source, x.dedupe_key, $3::uuid
     from jsonb_to_recordset($2::jsonb) as x(id uuid, type text, value double precision, measured_at timestamptz, local_date date, local_time text, source text, dedupe_key text)
     where not exists (select 1 from measurements m where m.owner_id=$1 and m.type=x.type and m.dedupe_key <> x.dedupe_key and (m.deleted_at is null or not $4::boolean)
       and m.measured_at between x.measured_at - interval '1 minute' and x.measured_at + interval '1 minute' and abs(m.value - x.value) <= 0.1)
     on conflict (owner_id, type, dedupe_key) do update set deleted_at=null, batch_id=excluded.batch_id where measurements.deleted_at is not null and $4::boolean returning id`,
   [owner, JSON.stringify(unique), batch, restore]);
-  return rows.length;
 }
 export async function insertSleep(t, owner, list, batch, restore) {
   const by = new Map();
@@ -201,28 +203,38 @@ export async function insertSleep(t, owner, list, batch, restore) {
       by.set(s.dedupe_key, { ...p, start_at: p.start_at < s.start_at ? p.start_at : s.start_at, end_at: p.end_at > s.end_at ? p.end_at : s.end_at, asleep_min: Math.min(1440, p.asleep_min + s.asleep_min), core_min: add('core_min'), deep_min: add('deep_min'), rem_min: add('rem_min'), awake_min: add('awake_min'), in_bed_min: add('in_bed_min') });
     } else if (s.asleep_min > p.asleep_min) by.set(s.dedupe_key, s);
   }
-  const rows = await t.query(`insert into sleep(id, owner_id, wake_date, start_at, end_at, asleep_min, core_min, deep_min, rem_min, awake_min, in_bed_min, score, nap, source, dedupe_key, batch_id)
+  // Two uploads can each hold part of one night. Parts that don't overlap add up; otherwise the longer record wins.
+  const live = "sleep.deleted_at is null and sleep.edited_at is null and sleep.source <> 'manual'";
+  const apart = `(${live} and coalesce(excluded.start_at >= sleep.end_at or excluded.end_at <= sleep.start_at, false))`;
+  const sum = (k) => `${k}=case when ${apart} then coalesce(sleep.${k} + excluded.${k}, sleep.${k}, excluded.${k}) else excluded.${k} end`;
+  return t.query(`insert into sleep(id, owner_id, wake_date, start_at, end_at, asleep_min, core_min, deep_min, rem_min, awake_min, in_bed_min, score, nap, source, dedupe_key, batch_id)
     select x.id, $1, x.wake_date, x.start_at, x.end_at, x.asleep_min, x.core_min, x.deep_min, x.rem_min, x.awake_min, x.in_bed_min, x.score, x.nap, x.source, x.dedupe_key, $3::uuid
     from jsonb_to_recordset($2::jsonb) as x(id uuid, wake_date date, start_at timestamptz, end_at timestamptz, asleep_min int, core_min int, deep_min int, rem_min int, awake_min int, in_bed_min int, score int, nap boolean, source text, dedupe_key text)
-    on conflict (owner_id, dedupe_key) do update set start_at=excluded.start_at, end_at=excluded.end_at, asleep_min=excluded.asleep_min, core_min=excluded.core_min, deep_min=excluded.deep_min, rem_min=excluded.rem_min, awake_min=excluded.awake_min, in_bed_min=excluded.in_bed_min, score=coalesce(excluded.score, sleep.score), deleted_at=null, batch_id=excluded.batch_id
-      where (sleep.deleted_at is not null and $4::boolean) or (sleep.deleted_at is null and sleep.edited_at is null and excluded.asleep_min > sleep.asleep_min) returning id`,
+    on conflict (owner_id, dedupe_key) do update set start_at=case when ${apart} then least(sleep.start_at, excluded.start_at) else excluded.start_at end, end_at=case when ${apart} then greatest(sleep.end_at, excluded.end_at) else excluded.end_at end,
+      asleep_min=case when ${apart} then least(1440, sleep.asleep_min + excluded.asleep_min) else excluded.asleep_min end, ${['core_min', 'deep_min', 'rem_min', 'awake_min', 'in_bed_min'].map(sum).join(', ')}, score=coalesce(excluded.score, sleep.score), deleted_at=null,
+      -- An import that only improves a night doesn't own it, so undoing that import leaves the night in place.
+      batch_id=case when sleep.deleted_at is null and excluded.batch_id is not null then sleep.batch_id else excluded.batch_id end
+      where (sleep.deleted_at is not null and $4::boolean) or (${live} and (excluded.asleep_min > sleep.asleep_min or ${apart})) returning id`,
   [owner, JSON.stringify([...by.values()]), batch, restore]);
-  return rows.length;
 }
 
 export async function importBatch(ctx, owner, body) {
   const pick = (k, max) => { const v = body[k] ?? []; if (!Array.isArray(v) || v.length > max) bad(`Send at most ${max} ${k} at a time.`); return v; };
-  const runs = pick('runs', 1000).map((r) => cleanRun(r));
-  const measures = pick('measurements', 20000).map((m) => cleanMeasure(m));
-  const sleep = pick('sleep', 4000).map((s) => cleanSleep(s));
+  // One bad row is left out and counted. It never blocks the rest of the file.
+  let rejected = 0; let reason = null;
+  const keep = (list, clean) => list.flatMap((x) => { try { return [clean(x || {})]; } catch (e) { if (!(e instanceof HttpError)) throw e; rejected += 1; reason ||= e.message; return []; } });
+  const runs = keep(pick('runs', 1000), (r) => cleanRun(r));
+  const measures = keep(pick('measurements', 20000), (m) => cleanMeasure(m));
+  const sleep = keep(pick('sleep', 4000), (s) => cleanSleep(s));
   const total = runs.length + measures.length + sleep.length;
-  if (!total) bad('There is nothing to import.');
+  if (!total && !rejected) bad('There is nothing to import.');
+  if (!total) return { id: null, added: 0, skipped: 0, rejected, reason };
   const id = randomUUID();
   return ctx.db.tx(async (t) => {
     await t.query('insert into import_batches(id, owner_id, kind, label) values ($1,$2,$3,$4)', [id, owner, runs.length ? 'runs' : measures.length ? 'body' : 'sleep', text(body.label, 120) || 'File import']);
-    const added = await insertRuns(t, owner, runs, id) + await insertMeasures(t, owner, measures, id, true) + await insertSleep(t, owner, sleep, id, true);
+    const added = await insertRuns(t, owner, runs, id) + (await insertMeasures(t, owner, measures, id, true)).length + (await insertSleep(t, owner, sleep, id, true)).length;
     await t.query('update import_batches set added=$2, skipped=$3 where id=$1', [id, added, total - added]);
-    return { id, added, skipped: total - added };
+    return { id, added, skipped: total - added, rejected, reason };
   });
 }
 export async function undoImport(ctx, owner, id) {

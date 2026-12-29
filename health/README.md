@@ -52,7 +52,7 @@ yarn health:e2e       # browser tests
 
 From the [API Policy](https://www.strava.com/legal/api_policy) in force since June 1, 2026:
 
-- **Seven-day cache (6.2).** Every Strava row has an expiry. Each full sync renews it; expired rows are hidden at once and deleted by cron.
+- **Seven-day cache (6.2).** Every Strava row has an expiry. Each full sync renews it; expired rows are hidden at once and deleted by cron. Tracks and best efforts have their own age and are dropped after six days, then fetched again when a run is opened.
 - **Deletions within 48 hours (6.3).** A finished sync removes anything Strava no longer lists.
 - **No AI (5.3).** No model is called anywhere. Jokes are a fixed list.
 - **"Analytics" (5.4).** The wording doesn't say whether a private dashboard for its own athlete counts. Strava runs are displayed and totalled, but the coach and comparisons skip them unless the owner turns on "Let the coach use Strava runs".

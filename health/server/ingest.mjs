@@ -42,7 +42,7 @@ export async function ingest(ctx, req) {
   const measures = keep(parsed.measurements, (m) => cleanMeasure(m), (m) => m.type);
   const sleep = keep(parsed.sleep, (s) => cleanSleep(s), () => 'sleep');
   return ctx.db.tx(async (t) => {
-    const added = await insertMeasures(t, device.owner_id, measures, null, false) + await insertSleep(t, device.owner_id, sleep, null, false);
+    const added = (await insertMeasures(t, device.owner_id, measures, null, false)).length + (await insertSleep(t, device.owner_id, sleep, null, false)).length;
     const result = { accepted: added, duplicates: measures.length + sleep.length - added, rejected };
     await t.query('update ingest_tokens set last_used_at=now(), last_result=$2 where id=$1', [device.id, JSON.stringify({ ...result, unsupported: [...new Set(parsed.unsupported)].slice(0, 20), problems: [...new Set(parsed.errors.map((e) => e.message))].slice(0, 5) })]);
     return result;
