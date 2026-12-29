@@ -13,6 +13,13 @@ export class Pixels {
   oval(cx, cy, rx, ry, c) { for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) for (let x = Math.floor(cx - rx); x <= cx + rx; x += 1) if (((x - cx) / (rx + 0.25)) ** 2 + ((y - cy) / (ry + 0.25)) ** 2 <= 1) this.dot(x, y, c); }
   /** A line drawn with a square brush `t` pixels wide. */
   line(x0, y0, x1, y1, t, c) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i += 1) this.rect(x0 + ((x1 - x0) * i) / n - (t - 1) / 2, y0 + ((y1 - y0) * i) / n - (t - 1) / 2, t, t, c); }
+  /** A rounded limb that can taper from r0 to r1, lit from the upper left. */
+  limb(x0, y0, x1, y1, r0, r1, c, shade = c) {
+    const r = Math.max(r0, r1) + 1; const [dx, dy] = [x1 - x0, y1 - y0]; const len = dx * dx + dy * dy || 1;
+    for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.max(y0, y1) + r; y += 1) for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.max(x0, x1) + r; x += 1) {
+      const t = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / len)); const [ox, oy] = [x - x0 - dx * t, y - y0 - dy * t]; const w = r0 + (r1 - r0) * t; if (ox * ox + oy * oy <= w * w) this.dot(x, y, ox * 0.55 + oy * 0.83 > w * 0.3 ? shade : c);
+    }
+  }
   /** A picture typed out as rows of letters. `.` and space are see-through. */
   art(rows, x, y, colors, shift = null) { rows.forEach((row, j) => { const s = shift ? shift(j) : 0; for (let i = 0; i < row.length; i += 1) { const c = colors[row[i]]; if (c) this.dot(R(x) + i + s, R(y) + j, c); } }); }
   /** Puts a dark edge around everything drawn so far. */

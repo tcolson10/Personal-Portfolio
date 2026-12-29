@@ -91,7 +91,7 @@ test('the longest-run plan rises to 20 miles and stops', () => { near(A.plannedL
 test('every sprite draws inside its frame, and the belly follows the numbers', () => {
   const ref = { weight: 80, bodyFat: 20 }; assert.equal(build({}, ref).belly, 0); assert.equal(build({ weight: 90 }, {}).belly, 0); assert.ok(build({ weight: 90, bodyFat: 25 }, ref).belly > 2); assert.ok(build({ weight: 72, bodyFat: 15 }, ref).belly < 0); assert.ok(build({ weight: 999, bodyFat: 90 }, ref).belly <= 6);
   const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
-  for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 8; frame += 1) inside(drawTrev({ mode, belly, mood, frame, blink: frame === 3 }), true);
+  for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
   for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
   const p = new Pixels(97, 140); drawWorld(p, buildWorld(DAY), 12345, 3); assert.ok(p.d.every(Boolean), 'no holes in the scenery'); assert.ok(drawMap(90, 100, DAY, 0.4).d.every(Boolean)); assert.ok(climb(0) < climb(0.5) && climb(0.5) < climb(1) && climb(1) <= 1.01);
 });

@@ -19,5 +19,5 @@ export function Sprite({ draw, w, h, scale = 4, fps = 6, className = '', label }
 /** `then` draws him as he was on day one. */
 export function TrevSprite({ mode = 'stand', then = false, mood, ...p }) {
   const { body } = useApp(); const { belly } = T.build(then ? body.start : body.metrics, body.reference);
-  return <Sprite w={T.W} h={T.H} fps={mode === 'run' ? 11 : 4} {...p} draw={(i) => T.drawTrev({ mode, frame: i, belly, mood, blink: mode !== 'run' && i % 13 === 11 })} />;
+  return <Sprite w={T.W} h={T.H} fps={mode === 'run' ? 17 : 5} {...p} draw={(i) => T.drawTrev({ mode, frame: i, belly, mood, blink: mode !== 'run' && i % 13 === 11 })} />;
 }

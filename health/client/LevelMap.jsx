@@ -10,6 +10,7 @@ import { paint } from './Sprite.jsx';
 import { usePalette } from './World.jsx';
 import { Stat } from './ui.jsx';
 
+const PACE = 62;
 /** Where he is, where Coach wants him by now, and the finish. The trail is the marathon, start to end. */
 export function LevelMap() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const { race, runs } = data; const P = usePalette(); const reduced = useReduced(); const ref = useRef(null); const me = useRef(null); const left = daysBetween(today, race.date);
@@ -19,8 +20,8 @@ export function LevelMap() {
   const step = (dt) => {
     const c = s.current; const el = ref.current; if (!el) return; const scale = el.clientWidth < 600 ? 2 : 3; const w = Math.ceil(el.clientWidth / scale); const h = Math.ceil(el.clientHeight / scale); c.time += dt;
     // He runs up from the start line to where he has got to, then stops and looks at what is left.
-    c.at = reduced ? share : Math.min(share, c.at + dt * 0.16); const n = Math.floor(c.time * 11); if (n === c.frame && dt) return; c.frame = n; const moving = c.at < share;
-    const p = drawMap(w, h, P, c.at, c.time); const [cx, cy] = mapPoint(w, h, ask); p.stamp(drawMiniCoach(Math.floor(c.time * 5)), cx - MW / 2, cy - MH + 1, share > ask); const [x, y] = mapPoint(w, h, c.at); p.stamp(T.drawTrev({ mode: moving ? 'run' : 'stand', frame: moving ? n : Math.floor(c.time * 4), belly, blink: n % 40 < 2 }), x - 24, y - T.FEET - 1); paint(el, p);
+    c.at = reduced ? share : Math.min(share, c.at + (dt * PACE) / (w - 52)); const n = Math.floor((c.time * PACE * T.FRAMES) / T.STRIDE); if (n === c.frame && dt) return; c.frame = n; const moving = c.at < share;
+    const p = drawMap(w, h, P, c.at, c.time); const [cx, cy] = mapPoint(w, h, ask); p.stamp(drawMiniCoach(Math.floor(c.time * 8)), cx - (share < ask ? 20 : 14), cy - MH + 3, share < ask); const [x, y] = mapPoint(w, h, c.at); p.stamp(T.drawTrev({ mode: moving ? 'run' : 'stand', frame: moving ? n : Math.floor(c.time * 5), belly, blink: !moving && n % 50 < 3 }), x - T.CX, y - T.FEET - 1); paint(el, p);
     put([(x / w) * 100, ((y - T.FEET - 8) / h) * 100])(me.current); // The label travels with him.
     const key = `${w}x${h}`; if (c.key !== key) { c.key = key; const pct = (t, dy) => { const [a, b] = mapPoint(w, h, t); return [(a / w) * 100, ((b + dy) / h) * 100]; }; setSpots({ coach: pct(ask, 12), end: pct(1, -40) }); }
   };
