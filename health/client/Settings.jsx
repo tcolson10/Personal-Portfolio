@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ago, dayName, useApp } from './state.js';
 import { series } from '../shared/facts.mjs';
 import { api } from './api.js';
@@ -6,12 +6,6 @@ import { Button, Crumb, ErrorNote, Field, Section, Segmented, useAction } from '
 
 const ERR = { rate_limited: 'Strava asked for a break. It picks up again on its own.', missing_permission: 'Strava didn’t share your runs.', unreachable: 'Strava couldn’t be reached last time.', unavailable: 'Strava had trouble last time.', refresh_failed: 'Strava had trouble last time.' };
 const BODY = '[weight dates]\n\n[weight lb]\n\n[fat dates]\n\n[fat]\n\n[sleep starts]\n\n[sleep ends]\n\n[sleep stages]\n';
-/** The Renpho app keeps most of its numbers to itself, but it will export them. */
-export function RenphoFile() {
-  const { data, reload, toast } = useApp(); const act = useAction(); const pick = useRef(null); if (data.sandbox) return null;
-  const add = (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; act.run(async () => { if (/\.(xlsx?|pdf|zip)$/i.test(file.name)) throw new Error('That one isn’t a CSV. Pick CSV when Renpho asks.'); const r = await api('body/file', { method: 'POST', body: { text: await file.text() } }); await reload(); toast(`${r.days} ${r.days === 1 ? 'weigh-in' : 'weigh-ins'} added.`); }); };
-  return <><div className="row"><input ref={pick} type="file" hidden accept=".csv,text/csv,text/comma-separated-values,text/plain" aria-label="Renpho file" onChange={add} /><Button busy={act.busy} onClick={() => pick.current.click()}>Add Renpho file</Button></div><ErrorNote>{act.error}</ErrorNote></>;
-}
 const Copy = ({ text, children }) => { const [ok, set] = useState(false); return <Button onClick={() => navigator.clipboard.writeText(text).then(() => { set(true); setTimeout(() => set(false), 1800); }, () => {})}>{ok ? 'Copied' : children}</Button>; };
 
 export function Settings() {
@@ -23,7 +17,6 @@ export function Settings() {
       {s.status !== 'sandbox' && <div className="row">{s.status !== 'connected' && <a className="strava-connect" href="/api/health/strava/connect"><img src="/health-assets/connect-with-strava.svg" alt="Connect with Strava" height="48" /></a>}{live && <><Button busy={syncing} onClick={() => sync(true)}>Check now</Button><Button kind="quiet" busy={act.busy} onClick={() => act.run(async () => { const r = await api('strava/disconnect', { method: 'POST' }); await reload(); off(r, 'Strava disconnected and its runs deleted.'); })}>Disconnect</Button></>}</div>}</Section>
     <Phone />
     <Arriving />
-    <Renpho />
     <Section title="Display"><div className="row"><Segmented label="Units" value={prefs.units} onChange={(units) => setPrefs({ units })} options={[['imperial', 'Miles, pounds'], ['metric', 'Kilometers, kilos']]} /><Segmented label="Motion" value={prefs.motion} onChange={(motion) => setPrefs({ motion })} options={[['full', 'Animated'], ['reduced', 'Still']]} /></div></Section>
     <Section title="Leave"><div className="row"><Button onClick={() => act.run(async () => { await api('logout', { method: 'POST' }); window.location.assign('/health'); })}>Sign out</Button></div>
       {!data.sandbox && <form className="row end" onSubmit={(e) => { e.preventDefault(); act.run(async () => { const r = await api('erase', { method: 'POST', body: { confirm } }); setConfirm(''); await reload(); off(r, 'Everything was deleted.'); }); }}><Field label="Type DELETE to erase everything" value={confirm} autoComplete="off" onChange={(e) => setConfirm(e.target.value)} /><Button kind="danger" type="submit" busy={act.busy} disabled={confirm !== 'DELETE'}>Delete it all</Button></form>}<ErrorNote>{act.error}</ErrorNote></Section></>;
@@ -33,15 +26,11 @@ export function Settings() {
 const FEEDS = [
   ['weight', 'Weight', 'Renpho, through Apple Health'], ['fat', 'Body fat', 'Renpho, through Apple Health'], ['bmi', 'BMI', 'Renpho, through Apple Health'], ['lean', 'Everything but fat', 'Renpho, through Apple Health'],
   ['sleep', 'Sleep', 'Garmin, through Apple Health'], ['steps', 'Steps', 'Garmin or iPhone, through Apple Health'], ['active', 'Active calories', 'Garmin, through Apple Health'], ['flights', 'Floors climbed', 'Garmin or iPhone, through Apple Health'], ['rhr', 'Resting heart rate', 'Apple Health, if anything saves it there'],
-  ['muscle', 'Muscle mass', 'Renpho file'], ['age', 'Metabolic age', 'Renpho file'],
 ];
 function Arriving() {
   const { data, today } = useApp(); const rows = [['run', 'Runs', 'Garmin, through Strava', data.runs[0]?.date], ...FEEDS.map(([k, name, from]) => [k, name, from, series(data.days, k).at(-1)?.date])];
   return <Section title="What’s coming in"><div className="scroll-x"><table className="feeds"><thead><tr><th scope="col">Number</th><th scope="col">Comes from</th><th scope="col">Newest</th></tr></thead><tbody>{rows.map(([k, name, from, date]) => <tr key={k} className={date ? 'got' : ''}><th scope="row">{name}</th><td>{from}</td><td>{date ? dayName(date, today) : 'Nothing yet'}</td></tr>)}</tbody></table></div>
     <p className="muted">Garmin keeps HRV, Body Battery, stress and training scores inside its own app, so they can’t get here.</p></Section>;
-}
-function Renpho() {
-  return <Section title="Muscle mass, metabolic age and the rest"><p>Renpho doesn’t give these to Apple Health, only to its own export file.</p><ol className="steps"><li>In the Renpho app, open your weight history and export it as a CSV file.</li><li>Choose Save to Files.</li><li>Come back here and pick that file. Every past weigh-in comes with it.</li></ol><RenphoFile /><p className="muted">Do it again whenever you want fresh numbers. The same day never counts twice.</p></Section>;
 }
 function Phone() {
   const { data, reload, toast } = useApp(); const { phone, sandbox } = data; const act = useAction(); const [key, setKey] = useState(''); const r = phone.result;

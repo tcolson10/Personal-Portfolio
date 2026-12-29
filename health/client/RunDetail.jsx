@@ -7,20 +7,20 @@ import { halfSplit, hasRoute, hasTimes, sampleAt } from '../shared/track.mjs';
 import { useReduced, useTicker, useWidth } from './motion.js';
 import { useRoute } from './RouteDrawing.jsx';
 import { TrevSprite } from './Sprite.jsx';
-import { Crumb, ErrorNote, Icon, Section, Segmented, Stat } from './ui.jsx';
+import { Crumb, ErrorNote, Icon, Link, Section, Segmented, Stat } from './ui.jsx';
 
 export function RunDetail({ id }) {
   const { data, prefs } = useApp(); const u = prefs.units; const r = data.runs.find((x) => x.id === id); const [x, setX] = useState(null); const [err, setErr] = useState('');
-  useEffect(() => { let on = true; if (r) api(`runs/${r.id}`).then((v) => on && setX(v)).catch((e) => on && setErr(e.message)); return () => { on = false; }; }, [r?.id]);
+  useEffect(() => { let on = true; if (r) api(`${data.guest ? 'open/' : ''}runs/${r.id}`).then((v) => on && setX(v)).catch((e) => on && setErr(e.message)); return () => { on = false; }; }, [r?.id]);
   if (!r) return <><Crumb to="/runs">All runs</Crumb><p>That run isn’t here anymore.</p></>;
-  const splits = x?.splits?.[u]; const half = x?.track ? halfSplit(x.track) : null; const paces = splits?.map((s) => s.seconds / s.length) || []; const best = Math.min(...paces); const worst = Math.max(...paces);
-  return <><Crumb to="/runs">All runs</Crumb>
-    <div className="page-head"><h1>{r.name}</h1><p className="muted">{fmtDate(r.date, { weekday: 'long', month: 'long', day: 'numeric' })}, {r.time}</p></div>
+  const i = data.runs.indexOf(r); const [newer, older] = [data.runs[i - 1], data.runs[i + 1]]; const splits = x?.splits?.[u]; const half = x?.track ? halfSplit(x.track) : null; const paces = splits?.map((s) => s.seconds / s.length) || []; const best = Math.min(...paces); const worst = Math.max(...paces);
+  return <><div className="run-nav"><Crumb to="/runs">All runs</Crumb><nav aria-label="Other runs">{newer && <Link to={`/runs/${newer.id}`} className="btn"><span>Newer</span></Link>}{older && <Link to={`/runs/${older.id}`} className="btn"><span>Older</span></Link>}</nav></div>
+    <div className="page-head"><h1>{r.name}</h1><p className="muted">{fmtDate(r.date, { weekday: 'long', month: 'long', day: 'numeric' })}{r.time && `, ${r.time}`}</p></div>
     <dl className="stats big"><Stat label="Distance" value={U.fmtDist(r.distance, u, 2)} /><Stat label="Pace" value={U.fmtPace(r.moving ? r.moving / r.distance : null, u)} /><Stat label="Time" value={U.fmtDuration(r.moving)} />{r.climb != null && <Stat label="Climb" value={U.fmtElev(r.climb, u)} />}{r.hr && <Stat label="Heart rate" value={`${Math.round(r.hr)} bpm`} />}</dl>
     <ErrorNote>{err || x?.notice}</ErrorNote>
     {x && (hasRoute(x.track) || x.outline || hasTimes(x.track)) ? <Replay track={x.track} outline={x.outline} units={u} /> : <p className="muted">{!x && !err ? 'Loading the route…' : r.indoor ? 'Treadmill. The route is a dot.' : 'No route was recorded.'}</p>}
     {splits?.length > 0 && <Section title="Splits">{half && <p>{Math.abs(half.diff) < 2 ? 'Dead even halves.' : `Second half was ${U.fmtDuration(Math.abs(half.diff))} ${half.diff < 0 ? 'faster' : 'slower'}.`}</p>}<table className="splits"><thead><tr><th scope="col">{U.distUnit(u)}</th><th scope="col">Pace</th><th scope="col" className="wide-col"><span className="sr">Speed</span></th></tr></thead><tbody>{splits.map((s, k) => <tr key={s.index}><td>{s.partial ? U.toDist(s.length, u).toFixed(2) : s.index}</td><td>{U.fmtPace(paces[k], u, false)}</td><td className="wide-col"><span className="speed" aria-hidden="true"><i style={{ width: `${worst > best ? 35 + 65 * ((worst - paces[k]) / (worst - best)) : 100}%`, '--i': k }} /></span></td></tr>)}</tbody></table></Section>}
-    {!data.sandbox && <p><a className="strava-link" href={`https://www.strava.com/activities/${r.id}`} target="_blank" rel="noopener noreferrer">View on Strava</a></p>}</>;
+    {!data.sandbox && !data.guest && <p><a className="strava-link" href={`https://www.strava.com/activities/${r.id}`} target="_blank" rel="noopener noreferrer">View on Strava</a></p>}</>;
 }
 
 function Replay({ track, outline, units }) {

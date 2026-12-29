@@ -1,12 +1,12 @@
 // What happens if you punch the wrong stranger. Aliens take him up for a minute. Bigfoot waits, then takes him home. Coach doesn't wait.
-import { ink, noise, Pixels } from './pixels.mjs';
+import { ink, noise, Pixels, turned } from './pixels.mjs';
 import * as T from './trev.mjs';
 import { COW, cowInk, EDGE } from './paintbox.mjs';
 import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
 /** Seconds each scene runs. Space is measured by distance instead: half a minute at a jog, less if he hurries. */
-export const LENGTH = { abduct: 5.4, lab: 16, space: 30, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6 };
+export const LENGTH = { abduct: 5.4, lab: 16, space: 30, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 4.2, contest: 10.4, potty: 5.4 };
 
 // ---- The strangers ---------------------------------------------------------
 const BW = 92; const BH = 84;
@@ -134,8 +134,9 @@ export function drawSpace(g, w, h, { mid, belly, punch }) {
 }
 
 // ---- The cave --------------------------------------------------------------
-export function drawCave(g, w, h, { belly }) {
-  const s = g.scene; const over = s.kind === 'over'; const t = over ? LENGTH.cave + s.t : s.t; const time = g.time; const p = new Pixels(w, h); const floor = h - 24; const wall = ['#2b2036', '#33263f', '#3c2d48'];
+/** His front room. */
+function room(p, w, h, floor, time) {
+  const wall = ['#2b2036', '#33263f', '#3c2d48'];
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const k = Math.sin(x * 0.07 + Math.sin(y * 0.11) * 2) + Math.sin(y * 0.09 + x * 0.02); p.dot(x, y, y > floor ? (y === floor + 1 ? '#6b5560' : (x * 5 + y * 11) % 23 === 0 ? '#5a4652' : '#4a3946') : wall[k > 0.7 ? 2 : k > -0.5 ? 1 : 0]); }
   for (let x = 0; x < w; x += 1) { const d = 6 + Math.abs(Math.sin(x * 0.13)) * 6 + Math.max(0, Math.sin(x * 0.37)) * 9; p.rect(x, 0, 1, d, '#1a1322'); p.dot(x, d, '#4a3a58'); }
   const fx = Math.round(w * 0.14); const flick = Math.sin(time * 11) * 2; for (let y = floor - 50; y < floor + 12; y += 1) for (let x = 0; x < fx + 74; x += 1) { const d = Math.hypot(x - fx, (y - floor + 6) * 1.3); if (d < 58 + flick && GRID[(y & 3) * 4 + (x & 3)] > 6 + d * 0.15) p.dot(x, y, y > floor ? '#8a5a4a' : '#6e4048'); }
@@ -143,6 +144,11 @@ export function drawCave(g, w, h, { belly }) {
   const paint = '#c98a63'; const dx = Math.round(w * 0.36); const dy = floor - 58; p.oval(dx, dy, 2, 2, paint); p.line(dx, dy + 3, dx - 1, dy + 9, 1, paint); p.line(dx - 1, dy + 9, dx - 5, dy + 13, 1, paint); p.line(dx - 1, dy + 9, dx + 4, dy + 12, 1, paint); p.line(dx, dy + 5, dx + 5, dy + 4, 1, paint); p.oval(dx - 17, dy - 2, 4, 4, paint); p.line(dx - 17, dy + 2, dx - 17, dy + 9, 5, paint); p.line(dx - 17, dy + 9, dx - 21, dy + 14, 2, paint); p.line(dx - 17, dy + 9, dx - 13, dy + 14, 2, paint); p.line(dx - 14, dy + 4, dx - 8, dy + 1, 2, paint);
   for (const [i, j] of [[0.05, 6], [0.9, 5], [0.95, 9], [0.86, 10]]) { const x = w * i; p.line(x - 5, floor + j, x + 5, floor + j - 2, 2, '#e9dfd0'); p.oval(x - 6, floor + j, 1, 1, '#ffffff'); p.oval(x + 6, floor + j - 2, 1, 1, '#ffffff'); }
   p.line(fx - 8, floor + 5, fx + 8, floor + 2, 3, '#6b4330'); p.line(fx - 8, floor + 2, fx + 8, floor + 5, 3, '#4a2f33'); for (const [r, n, k, hue] of [[7, 20, 0, '#e8413c'], [5, 15, 1.4, '#ff9a2e'], [3, 9, 2.8, '#fff0a8']]) { const m = n + Math.sin(time * 9 + k) * 3; for (let j = 0; j < m; j += 1) { const q = r * Math.sin(Math.min(1, (1 - j / m) * 1.15) * Math.PI * 0.5); p.rect(fx - q + Math.sin(time * 7 + j * 0.5 + k) * (j / m) * 2, floor + 2 - j, q * 2 + 1, 1, hue); } }
+  // The other painting. Somebody got out once, and wrote down how.
+  const [ax, ay] = [Math.round(w * 0.04) + 3, floor - 76]; const UP = ['..x..', '.xxx.', 'xxxxx', '..x..', '..x..']; const LEFT = ['..x..', '.xx..', 'xxxxx', '.xx..', '..x..']; const RIGHT = LEFT.map((r) => [...r].reverse().join('')); [UP, UP, LEFT, RIGHT, ['.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.']].forEach((r, i) => p.art(r, ax + i * 8, ay, { x: paint }));
+}
+export function drawCave(g, w, h, { belly }) {
+  const s = g.scene; const over = s.kind === 'over'; const t = over ? LENGTH.cave + s.t : s.t; const time = g.time; const p = new Pixels(w, h); const floor = h - 24; room(p, w, h, floor, time);
   // One arm, the other arm, then the rest of the conversation.
   const bx = Math.round(w * 0.7); const tx = bx - 38; const y = floor + 5 - T.FEET - 1; const RIP = [2, 4.8, 7.6]; const n = RIP.filter((r) => t >= r).length; const since = n ? t - RIP[n - 1] : 99; const head = n === 3; const held = head ? 1.7 : 0.5; const eat = n ? ease(span(since, held - 0.5, held)) : 0; const chew = n > 0 && since > held && since < held + 1.6; const tug = RIP.some((r) => t > r - 0.6 && t < r) ? Math.round(Math.sin(time * 45)) : 0;
   const body = { mode: 'stand', frame: Math.floor(time * 8), belly, mood: n && since < 1.5 ? 'dizzy' : 'sad', lose: 'nfh'.slice(0, n) }; const flop = t > 9; if (!flop) p.stamp(T.drawTrev(body), tx - T.CX + tug, y); else { const { p: q, floor: f } = T.drawFallen(T.TREV, { lose: 'nfh', mode: 'stand', belly }); p.stamp(q, tx - q.w / 2 - 6, floor + 6 - f); }
@@ -154,4 +160,13 @@ export function drawCave(g, w, h, { belly }) {
   if (t > 11.2) { const k = Math.min(1, (t - 11.2) / 0.9); const hx = mix(mouthAt[0], tx + 14, k); const hy = mix(mouthAt[1], floor + 8, k * k) - Math.sin(k * Math.PI) * 14; p.rect(hx - 6, hy - 1, 13, 4, EDGE); p.rect(hx - 5, hy, 11, 2, '#3d3b4f'); p.rect(hx, hy, 3, 1, '#57546d'); }
   const say = [[0.5, 1.8, 'SNACK', 'b'], [2.1, 3.7, 'MY WATCH!', 't'], [4.9, 6.5, 'SERIOUSLY?', 't'], [7.7, 8.9, 'WORTH IT', 'h'], [9.4, 10.8, 'CRUNCH', 'b'], [11.2, 12.4, 'BURP', 'b']].find(([a, b]) => t > a && t < b); if (say) { const x = say[3] === 'b' ? bx - 4 : say[3] === 'h' ? item[0] : tx; const half = say[2].length * 2 + 4; drawName(p, say[2], clamp(x, half, w - half), Math.max(12, say[3] === 'b' ? floor - 74 : say[3] === 'h' ? item[1] - 12 : y + 10)); }
   if (!over) fade(p, t / 0.5); return p;
+}
+/** The version he tells people. */
+export function drawEscape(g, w, h, { belly }) {
+  const { t } = g.scene; const time = g.time; const p = new Pixels(w, h); const floor = h - 24; room(p, w, h, floor, time); const bx = Math.round(w * 0.7); const y = floor + 5 - T.FEET - 1; const HITS = [1.3, 1.8, 2.3]; const n = HITS.filter((v) => t >= v).length; const since = n ? t - HITS[n - 1] : 9; const go = ease(span(t, 0.9, 1.3)); const run = t > 4.5; const tx = run ? bx - 30 + (t - 4.5) * 95 : mix(bx - 44, bx - 30, go); const fall = ease(span(t, 2.4, 2.9));
+  if (fall < 0.5) stampBigfoot(p, bx + (n && since < 0.2 ? 3 : 0) + fall * 16, floor + 6, { near: n ? [-14, -52] : [10, -30], far: n ? [22, -56] : [14, -28], mouth: n ? 2 : 0, mad: !n }, true);
+  else { const q = turned(drawBigfoot({ near: [-14, -50], far: [22, -54], mouth: 1, blink: true })); const f = new Pixels(q.w, q.h); f.stamp(q, 0, 0, true); let low = 0; f.d.forEach((v, i) => { if (v) low = Math.floor(i / f.w); }); p.stamp(f, bx - 34, floor + 7 - low); for (let i = 0; i < 4; i += 1) { const a = time * 5 + i * 1.57; p.art(['.y.', 'yyy', '.y.'], Math.min(w - 12, bx + 30) + Math.cos(a) * 11, floor - 32 + Math.sin(a) * 3, { y: i % 2 ? '#ffffff' : '#ffcf3f' }); } }
+  p.rect(tx - 12, floor + 4, 24, 3, EDGE); const flex = t > 3 && !run; const hop = run ? Math.sin(span(t, 4.6, 5.3) * Math.PI) * 26 : 0; p.stamp(T.drawTrev({ mode: run ? (hop > 3 ? 'jump' : 'run') : flex ? 'flex' : 'stand', air: span(t, 4.6, 5.3), frame: Math.floor(time * (run ? 16 : 5)), belly, punch: n && since < 0.34 ? since / 0.34 + 0.01 : 0, mood: flex || run ? 'happy' : 'effort' }), tx - T.CX, y - hop); for (const v of HITS) burst(p, bx - 4, floor - 46, t - v, false);
+  const say = [[0.1, 1.2, 'NOT TODAY', 0], [1.3, 1.75, 'POW', 1], [1.8, 2.25, 'BAM', 1], [2.3, 2.9, 'STACHE!', 1], [3.1, 4.4, 'WHO IS THE SNACK NOW', 0], [4.7, 6, 'BYE', 0]].find(([a, b]) => t > a && t < b); if (say) { const half = say[2].length * 2 + 4; drawName(p, say[2], clamp(say[3] ? bx - 2 : tx, half, w - half), Math.max(12, say[3] ? floor - 74 : y + 6 - hop)); }
+  fade(p, Math.min(t / 0.3, (LENGTH.escape - t) / 0.5)); return p;
 }

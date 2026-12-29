@@ -101,6 +101,19 @@ export function projectRoute(lat, lng, w, h, pad = 16) {
   return { at: (a, o) => [ox + (o - o0) * k * s, oy + (a1 - a) * s], metersPerPx: (rad(1) * R) / s };
 }
 
+/**
+ * The same shape with no place attached: moved to 0, 0, with everything near where it started or stopped cut off,
+ * so nobody can lay it over a map and find a front door.
+ */
+export function hidePlace(track, near = 350) {
+  if (!track || !hasRoute(track)) return track;
+  const { lat, lng } = track; const ok = lat.map((_, i) => i).filter((i) => lat[i] != null && lng[i] != null); if (!ok.length) return { ...track, lat: null, lng: null };
+  const ends = [ok[0], ok.at(-1)]; const k = Math.cos(rad(lat[ok[0]])); const far = (i) => ends.every((e) => haversine(lat[i], lng[i], lat[e], lng[e]) > near); const keep = ok.filter(far);
+  if (keep.length < 2) return { ...track, lat: null, lng: null };
+  const [a, o] = [lat[keep[0]], lng[keep[0]]]; const seen = new Set(keep);
+  return { ...track, lat: lat.map((v, i) => (seen.has(i) ? Number((v - a).toFixed(6)) : null)), lng: lng.map((v, i) => (seen.has(i) ? Number(((v - o) * k).toFixed(6)) : null)) };
+}
+
 export function decodePolyline(str) {
   const lat = []; const lng = [];
   let i = 0; let a = 0; let o = 0;

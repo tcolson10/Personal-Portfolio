@@ -128,7 +128,7 @@ export function toRun(a) {
     distance: a.distance, moving: n(a.moving_time), elapsed: n(a.elapsed_time),
     // Indoor runs report zero climb. That is "not measured", not flat.
     climb: a.trainer ? null : n(a.total_elevation_gain), hr: hr ? n(a.average_heartrate) : null, maxHr: hr ? n(a.max_heartrate) : null,
-    line: a.map?.summary_polyline || a.map?.polyline || null,
+    line: a.map?.summary_polyline || a.map?.polyline || null, open: a.private === false && a.visibility !== 'only_me',
     ...(Array.isArray(a.best_efforts) ? { best: bestsOf(a), bestAt: Date.now() } : {}),
   };
 }
@@ -199,6 +199,7 @@ export async function readBests(ctx, owner, max = 20) {
 }
 
 /** One run's points, fetched when it is opened and kept at most seven days. */
+export const hasTrack = async (db, owner, id) => (await db.get(`${TRACKS(owner)}/${id}`))?.at > Date.now() - WEEK;
 export async function runDetail(ctx, owner, id) {
   const path = `${TRACKS(owner)}/${id}`; const saved = await ctx.db.get(path);
   if (saved?.at > Date.now() - WEEK) return JSON.parse(saved.json);

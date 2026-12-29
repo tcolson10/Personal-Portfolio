@@ -1,6 +1,6 @@
 # Trev's Health
 
-A private, one-person page at `/health`: a marathon countdown, a coach with opinions, a map of how far there is to go, the latest run and a pixel-art runner. Runs come from Strava. Weight, body fat and sleep come from the owner's iPhone. Nothing is typed in.
+One person's page at `/health`, which anybody can look at and only its owner can change: a marathon countdown, a coach with opinions, a map of how far there is to go, the latest run and a pixel-art runner. Runs come from Strava. Weight, body fat and sleep come from the owner's iPhone. Nothing is typed in.
 
 It is separate from the portfolio site. Its code is in `health/`, it has one function (`api/health.mjs`) and its own bundle (`public/health-assets`, built and ignored by Git).
 
@@ -18,6 +18,7 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | Path | What it does |
 | --- | --- |
 | `server/app.mjs` | Every route, in one place |
+| `server/open.mjs` | What visitors get: a list of what goes out, so anything new stays private until it is added |
 | `server/db.mjs` | Small document store: Firestore in production, memory in the sandbox and tests |
 | `server/strava.mjs` | Sign-in, token refresh, sync, fastest times (read a few runs at a time, within Strava's limits), webhook, deletion |
 | `server/body.mjs`, `shared/phone.mjs` | The phone upload and how it is read |
@@ -27,11 +28,14 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | `shared/{trev,coach,world}.mjs` | The runner and the friends he passes, Coach, and the road and map |
 | `shared/{places,wilds}.mjs`, `shared/paintbox.mjs` | The places along the road, what lives in each, and the brushes they share |
 | `shared/game.mjs` | The game: speed, jumping, snacks, punching, the finish line |
-| `shared/renpho.mjs` | Reads the file the Renpho app exports |
+| `shared/{history,scale}.mjs` | Months, sorting, and the words for what the scale says |
+| `shared/eggs.mjs`, `shared/moon.mjs` | The surprises on the quiet stretches, and when the moon is really full |
 | `shared/scenes.mjs` | What aliens, Bigfoot and Coach do to him if he punches them |
 | `client/{Sprite,World,Coach,LevelMap}.jsx` | How they move and what they react to |
 
 ## Settings
+
+`HEALTH_PUBLIC_RUNS=1` shows runs to visitors, without start times, places or private runs. It is off unless set, because Strava's API terms only allow an app to show runs to the runner. Weight, sleep and steps come from the phone and are always shown.
 
 See `.env.example`. In Vercel they belong to **Production only**. Preview deployments always run the sandbox, even if real settings reach them.
 

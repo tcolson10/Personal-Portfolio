@@ -6,7 +6,7 @@ import * as U from './units.mjs';
 import { rolling } from './analytics.mjs';
 import { bodyNow, series } from './facts.mjs';
 
-export function roastFacts({ runs, days, race, today, units = 'imperial' }) {
+export function roastFacts({ runs, days, race, today, units = 'imperial', guest = false }) {
   const u = units; const b = bodyNow(days, today); const [age, muscle] = ['age', 'muscle'].map((k) => series(days, k).at(-1)); const steps = series(days, 'steps').filter((s) => s.date < today).at(-1); const run = runs[0]; const w7 = rolling(runs, today, 7); const prev = rolling(runs, addDays(today, -7), 7); const long = rolling(runs, today, 56).longest;
   const pace = run?.moving ? run.moving / run.distance : null; const goal = race.goalSeconds / race.distance; const gap = run ? daysBetween(run.date, today) : null; const left = daysBetween(today, race.date); const per = U.metersPer(u);
   return {
@@ -16,7 +16,7 @@ export function roastFacts({ runs, days, race, today, units = 'imperial' }) {
     slow: pace && pace > goal * 1.04 ? U.fmtDuration((pace - goal) * per) : null, quick: pace && pace <= goal ? 1 : null, finish: pace && pace > goal * 1.04 ? U.fmtDuration(pace * race.distance) : null,
     paused: run?.elapsed - run?.moving > 180 ? U.fmtDuration(run.elapsed - run.moving) : null, hr: run?.hr > 150 ? Math.round(run.hr) : null,
     week: w7.count ? U.fmtDist(w7.distance, u) : null, count: w7.count || null, none: runs.length && !w7.count ? 1 : null, down: w7.count && prev.distance > w7.distance * 1.25 ? U.fmtDist(prev.distance - w7.distance, u) : null, up: prev.count && w7.distance > prev.distance * 1.2 ? 1 : null,
-    longest: long ? U.fmtDist(long, u) : null, rest: long && long < race.distance * 0.8 ? U.fmtDist(race.distance - long, u) : null, empty: runs.length ? null : 1,
+    longest: long ? U.fmtDist(long, u) : null, rest: long && long < race.distance * 0.8 ? U.fmtDist(race.distance - long, u) : null, empty: runs.length || guest ? null : 1,
     weight: b.weight ? U.fmtMass(b.weight, u, 0) : null, gained: b.month > 0.45 ? U.fmtMass(b.month, u) : null, lost: b.month < -0.45 ? U.fmtMass(-b.month, u) : null, flat: b.month !== null && Math.abs(b.month) <= 0.45 ? 1 : null, fat: b.fat ? `${b.fat.toFixed(0)}%` : null, steps: steps && steps.date === addDays(today, -1) ? steps.value.toLocaleString('en-US') : null, lazy: steps && steps.date === addDays(today, -1) && steps.value < 6000 ? steps.value.toLocaleString('en-US') : null, bodyAge: age ? String(Math.round(age.value)) : null, muscle: muscle ? U.fmtMass(muscle.value, u, 0) : null, hiding: b.weighed && daysBetween(b.weighed, today) > 7 ? daysBetween(b.weighed, today) : null,
     sleep: b.sleep ? U.fmtHours(b.sleep.value) : null, tired: b.sleep && b.sleep.value < 390 ? U.fmtHours(b.sleep.value) : null, rested: b.sleep && b.sleep.value >= 480 ? U.fmtHours(b.sleep.value) : null,
   };
@@ -156,6 +156,20 @@ export const HECKLES = {
   bigfoot: ['You hit Bigfoot. He’s not mad. He’s memorizing your face.', 'He’s got a long memory and size thirty feet. Run.', 'That was Bigfoot. Do you want me to call anybody?'],
   coach: ['That was me. You hit ME.', 'Oh, you want one-on-one coaching?', 'I’m putting down my whistle.'],
   beaten: ['Best core work you’ve done all year. Mostly mine.', 'You’ve got two black eyes. Now everybody will think you do a sport.', 'I went easy. I had a sandwich in the other hand.'],
+  moose: ['Moose. Do not. I know that look. Do NOT.', 'Eight hundred pounds of salad says you’re waiting.'],
+  moosed: ['You punched a moose. The moose had a better form.', 'I had you down for a cramp. Not a moose.', 'He’s from here. You could’ve asked anybody.'],
+  raccoon: ['You outran a raccoon. It has four-inch legs, but still.', 'You ate that? It was in his MOUTH.'],
+  robbed: ['Robbed by a raccoon. He’s in better shape, and he lives in a can.', 'He’ll remember you as the easy one.'],
+  skunk: ['Good news. Nobody’s going to run near you. Nobody’s going to do anything near you.', 'I’m a cartoon and I can smell that.'],
+  ate: ['You won! At eating. We knew that one was yours.', 'Finally, a sport you trained for.'],
+  outate: ['You lost to Colsbag. At LUNCH.', 'You quit running early and you quit eating early. Pick one.'],
+  gotta: ['Three tacos. Oh, this is my favorite workout.', 'NOW you’ve got a finishing kick.'],
+  relief: ['Fastest split of your life, and it was to a toilet.', 'Lighter already. That counts as weight loss.'],
+  oops: ['We don’t have to talk about it. But I’m going to.', 'Keep running. Stay downwind.'],
+  ghost: ['That was you, back when you tried.', 'Passed by yourself. That’s a new kind of losing.'],
+  outran: ['You beat your best self. Do it with shoes on.', 'You outran your own ghost. Now do it where Strava can see.'],
+  escaped: ['You beat up Bigfoot. I’m going to need a minute.', 'He’s on the phone with his mother right now.'],
+  howl: ['Great. Now you’re hairy AND slow.', 'Even the wolf wants to walk the hills.'],
   fat: ['That’s four snacks. You’re not carb-loading. You’re moving in.', 'The road just asked how much you weigh.', 'You’re about to need your own zip code.'],
   eaten: ['He ate you. First time anybody’s called you lean.', 'Well, he’s had worse. He told me. He’s had way worse.', 'I’d say you gave an arm and a leg, but he only took the arms.'],
   passed: ['You just got passed in a game you made.', 'Passed! You programmed that person!'],

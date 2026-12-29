@@ -12,7 +12,7 @@ export function store(key, value) { try { localStorage.setItem(`trev:${key}`, JS
 /** What the cartoon is drawn from: today's numbers against where he started. */
 export function cartoon(days, today) {
   const now = bodyNow(days, today); const last = (k) => series(days, k).at(-1)?.value ?? null;
-  return { now, reference: { weight: now.start, bodyFat: now.startFat }, metrics: { weight: now.weight ?? last('weight'), bodyFat: now.fat ?? last('fat') }, start: { weight: now.start, bodyFat: now.startFat } };
+  return { now, metrics: { weight: now.weight ?? last('weight'), bodyFat: now.fat ?? last('fat'), lean: last('lean'), bmi: last('bmi') }, start: { weight: now.start, bodyFat: now.startFat, lean: now.startLean, bmi: now.startBmi } };
 }
 export function ago(at, now) {
   const m = Math.round((Date.parse(now) - at) / 60000);

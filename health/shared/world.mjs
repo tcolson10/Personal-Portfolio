@@ -54,6 +54,8 @@ function middleOf(w, x, fits) { const at = x + w / 2 / SLOW; const k0 = Math.flo
 export const finishAt = (w, x) => middleOf(w, x, (v) => v.finish)?.at ?? null;
 /** Whoever steps out onto the road around here. */
 export const guestAt = (w, x) => middleOf(w, x, (v) => v.guest);
+/** The quiet stretches in between, where the surprises live. */
+export const quietAt = (w, x) => middleOf(w, x, (v) => !v.guest && !v.finish)?.at ?? null;
 /** The arch over the road and the checkered line across it. */
 function finishLine(p, x, ground) {
   for (let j = 1; j < 21; j += 1) for (let i = 0; i < 12; i += 1) p.dot(x - 6 + i - Math.floor(j / 3), ground + j, (Math.floor(i / 3) + Math.floor(j / 3)) % 2 ? '#ffffff' : EDGE);

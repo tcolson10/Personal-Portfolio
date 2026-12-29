@@ -11,15 +11,18 @@ import { LevelMap } from './LevelMap.jsx';
 import { RouteDrawing } from './RouteDrawing.jsx';
 import { CountTo, Icon, Link, Stat } from './ui.jsx';
 
+function Poster({ left }) {
+  const { data, prefs } = useApp(); const { race } = data; const u = prefs.units;
+  return <><div className="poster-copy"><p className="poster-date">{fmtDate(race.date, { month: 'long', day: 'numeric', year: 'numeric' })}</p><h1>{race.name}</h1>
+    <p className="count">{left > 0 ? <><strong><CountTo value={left} from={left + 40} /></strong><span>{left === 1 ? 'day' : 'days'} to go</span></> : <strong>{left ? 'Done' : 'Go'}</strong>}</p></div>
+    <div className="poster-goal"><small>Goal</small><b>{U.fmtDuration(race.goalSeconds)}</b><span>{U.fmtPace(race.goalSeconds / race.distance, u)}</span></div></>;
+}
 export function Home() {
-  const { data, today, prefs } = useApp(); const { race } = data; const u = prefs.units; const left = daysBetween(today, race.date); const [hits, setHits] = useState(0); const [event, setEvent] = useState(null);
+  const { data, today } = useApp(); const { race } = data; const left = daysBetween(today, race.date); const [hits, setHits] = useState(0); const [event, setEvent] = useState(null);
   return <>
-    <World hit={hits} done={left < 0} onEvent={(kind) => setEvent({ kind })}>
-      <div className="poster-copy"><p className="poster-date">{fmtDate(race.date, { month: 'long', day: 'numeric', year: 'numeric' })}</p><h1>{race.name}</h1>
-        <p className="count">{left > 0 ? <><strong><CountTo value={left} from={left + 40} /></strong><span>{left === 1 ? 'day' : 'days'} to go</span></> : <strong>{left ? 'Done' : 'Go'}</strong>}</p></div>
-      <div className="poster-goal"><small>Goal</small><b>{U.fmtDuration(race.goalSeconds)}</b><span>{U.fmtPace(race.goalSeconds / race.distance, u)}</span></div>
-    </World>
+    <World hit={hits} done={left < 0} onEvent={(kind) => setEvent({ kind })}><Poster left={left} /></World>
     <Coach event={event} onHit={() => setHits((n) => n + 1)} />
+    {data.guest && <section className="section guest"><h2>Help Trev get to Ogden</h2><ul><li>Jump for snacks. Eat too many and it shows.</li><li>Punch your friends. Think twice about strangers.</li><li>There are a lot of secrets on this road. One of them is painted on a wall.</li></ul></section>}
     <Numbers />
     <LevelMap />
     <div className="pair"><Did /><Look /></div>
@@ -39,7 +42,7 @@ function Numbers() {
     {strava.unread > 0 && <p className="muted">Still going through {strava.unread} older {strava.unread === 1 ? 'run' : 'runs'} on Strava, so a faster time may turn up.</p>}</section>;
 }
 function Did() {
-  const { data, today, prefs } = useApp(); const u = prefs.units; const run = data.runs[0]; const week = rolling(data.runs, today, 7);
+  const { data, today, prefs } = useApp(); if (data.guest && !data.runs.length) return null; const u = prefs.units; const run = data.runs[0]; const week = rolling(data.runs, today, 7);
   if (!run) return <section className="panel"><h2>What I did</h2><p>{data.strava.status === 'disconnected' ? <>Nothing yet. <Link to="/settings">Connect Strava</Link> and the evidence shows up here.</> : 'No runs on Strava yet. None. Zero.'}</p></section>;
   return <Link to="/runs" className="panel"><h2>What I did<Icon name="next" /></h2>
     <div className="panel-art">{data.outline ? <RouteDrawing track={data.outline} /> : <p>{run.indoor ? 'Treadmill. The route is a dot.' : 'No route recorded'}</p>}</div>
@@ -49,7 +52,7 @@ function Did() {
 export function changeText(kg, u) { const v = U.toMass(kg, u); return Math.abs(v) < 0.1 ? 'Same as a month ago' : `${v < 0 ? 'Down' : 'Up'} ${Math.abs(v).toFixed(1)} ${U.massUnit(u)} in a month`; }
 function Look() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const b = body.now; const [muscle, age, steps] = ['muscle', 'age', 'steps'].map((k) => series(data.days, k).at(-1));
-  if (!Object.keys(data.days).length) return <section className="panel"><h2>What I look like</h2><p>Unknown. <Link to="/settings">Connect your iPhone</Link> and your weight and sleep fill in on their own.</p></section>;
+  if (!Object.keys(data.days).length) return data.guest ? null : <section className="panel"><h2>What I look like</h2><p>Unknown. <Link to="/settings">Connect your iPhone</Link> and your weight and sleep fill in on their own.</p></section>;
   return <Link to="/body" className="panel"><h2>What I look like<Icon name="next" /></h2>
     <div className="panel-art"><TrevSprite mode="flex" label="Trev flexing, drawn from his latest numbers" /></div>
     <p className="panel-line"><b>{b.weight ? U.fmtMass(b.weight, u, 0) : 'No recent weigh-in'}</b><small>{b.weight ? (b.month == null ? 'Average of the last 7 days' : changeText(b.month, u)) : `Last one ${fmtDate(b.weighed)}`}</small></p>
@@ -57,6 +60,8 @@ function Look() {
 }
 function Footer() {
   const { data, syncing } = useApp(); const s = data.strava;
+  if (data.guest) return <footer className="foot"><p>{data.sandbox ? 'Sample data. ' : data.phone.last ? `Real numbers, sent ${ago(data.phone.last, data.now)}. ` : ''}<a href="https://www.trevorcolson.com/">Made by Trevor Colson</a></p>{data.runs.length > 0 && <Powered />}<p><a href="/health/signin">Trev’s door</a></p></footer>;
   const parts = data.sandbox ? ['Sample data'] : [syncing ? 'Checking Strava…' : s.syncedAt ? `Strava checked ${ago(s.syncedAt, data.now)}` : 'Strava not connected', data.phone.last ? `Phone sent data ${ago(data.phone.last, data.now)}` : 'iPhone not connected'];
-  return <footer className="foot"><p>{parts.join('. ')}.</p><picture><source srcSet="/health-assets/powered-by-strava-white.svg" media="(prefers-color-scheme: dark)" /><img src="/health-assets/powered-by-strava.svg" alt="Powered by Strava" height="20" /></picture></footer>;
+  return <footer className="foot"><p>{parts.join('. ')}.</p><Powered /></footer>;
 }
+const Powered = () => <picture><source srcSet="/health-assets/powered-by-strava-white.svg" media="(prefers-color-scheme: dark)" /><img src="/health-assets/powered-by-strava.svg" alt="Powered by Strava" height="20" /></picture>;

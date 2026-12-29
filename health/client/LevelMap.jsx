@@ -13,7 +13,7 @@ const PACE = 62;
 /** Where he is, where Coach wants him by now, and the finish. The road is the marathon, start to end. */
 export function LevelMap() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const { race, runs } = data; const P = usePalette(); const reduced = useReduced(); const ref = useRef(null); const me = useRef(null); const left = daysBetween(today, race.date);
-  const long = rolling(runs, today, 56).longest; const want = plannedLongRun(left); const share = Math.min(1, long / race.distance); const ask = want / race.distance; const { belly } = T.build(body.metrics, body.reference);
+  const long = rolling(runs, today, 56).longest; const want = plannedLongRun(left); const share = Math.min(1, long / race.distance); const ask = want / race.distance; const { belly } = T.build(body.metrics);
   const s = useRef({ time: 0, at: 0, frame: -1 }); const [spots, setSpots] = useState(null);
   const put = (at, most = 88) => (e) => { if (e && at) { e.style.left = `${Math.min(most, Math.max(9, at[0]))}%`; e.style.top = `${at[1]}%`; } };
   const step = (dt) => {

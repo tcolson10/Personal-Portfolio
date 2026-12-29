@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as U from '../shared/units.mjs';
 import * as D from '../shared/dates.mjs';
-import { parseRenpho } from '../shared/renpho.mjs';
+import { bodyMonths, runMonths, sortRuns } from '../shared/history.mjs';
+import { describe, fillIn } from '../shared/scale.mjs';
+import { fullMoon, wolfNight } from '../shared/moon.mjs';
+import * as E from '../shared/eggs.mjs';
 import * as A from '../shared/analytics.mjs';
 import { bodyNow } from '../shared/facts.mjs';
 import { HECKLES, heckle, LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
@@ -96,7 +99,9 @@ test('phone: two devices on one night are merged, not added', () => {
 
 test('the longest-run plan rises to 20 miles and stops', () => { near(A.plannedLongRun(300) / U.M_PER_MI, 6); near(A.plannedLongRun(21) / U.M_PER_MI, 20); near(A.plannedLongRun(-5) / U.M_PER_MI, 20); assert.ok(A.plannedLongRun(100) > A.plannedLongRun(101)); });
 test('every sprite draws inside its frame, and the belly follows the numbers', () => {
-  const ref = { weight: 80, bodyFat: 20 }; assert.equal(build({}, ref).belly, 0); assert.equal(build({ weight: 90 }, {}).belly, 0); assert.ok(build({ weight: 90, bodyFat: 25 }, ref).belly > 2); assert.ok(build({ weight: 72, bodyFat: 15 }, ref).belly < 0); assert.ok(build({ weight: 999, bodyFat: 90 }, ref).belly <= 6);
+  const at = (bodyFat, lean = 62) => build({ bodyFat, lean, weight: lean / (1 - bodyFat / 100), bmi: lean / (1 - bodyFat / 100) / 3.2 });
+  assert.equal(at(12).belly, 0); assert.ok(at(30).belly > 6); assert.ok(at(12).cut >= 0.555 && at(12.5).cut < 0.554, 'abs at 12%, not before'); assert.equal(at(20).cut, 0); assert.ok(at(20, 76).muscle > at(20, 60).muscle + 0.3); assert.ok(at(90).belly <= 12); assert.equal(build().muscle, 0.45);
+  assert.ok(Math.abs(build({ weight: 110, bodyFat: 12, lean: 96.8, bmi: 32 }).belly) < 0.01, 'heavy and lean is not fat'); assert.equal(describe({ bodyFat: 9, size: 23 }).fat, 'Shredded'); assert.deepEqual(describe({ bodyFat: null, size: null }), { fat: null, muscle: null });
   const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
   for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
   for (const who of [...FRIENDS, COACH]) for (const mood of ['', 'smile']) for (let frame = 0; frame < 12; frame += 1) inside(drawRunner(who, { mode: 'run', mood, frame }), true);
@@ -137,7 +142,7 @@ test('game: Bigfoot’s planted foot stays put, and aliens turn up more than he 
 });
 test('game: Bigfoot comes back half a minute later, and it ends the game', () => {
   const g = meet('bigfoot'); assert.ok(g.grudge > 0 && !g.scene); let t = 0; while (!g.scene && t < 40) { play(g, 0.1); t += 0.1; } assert.equal(g.scene.kind, 'grab'); const seen = film(g, 19); assert.ok(seen.includes('eaten')); assert.equal(g.scene.kind, 'over'); G.jump(g); assert.equal(g.scene, null); assert.equal(g.x, 40); assert.equal(g.grudge, 0);
-  const calm = G.newGame(PLACES.findIndex((v) => v.guest === 'bigfoot') * PLACE_LENGTH, () => 0); play(calm, 60); assert.equal(calm.scene, null, 'leave him alone and he leaves you alone');
+  const calm = G.newGame(PLACES.findIndex((v) => v.guest === 'bigfoot') * PLACE_LENGTH, () => 0); play(calm, 60); assert.equal((calm.scene?.kind || '').replace('contest', ''), '', 'leave him alone and he leaves you alone');
 });
 test('game: punch Coach and he catches up, and the black eyes last a while', () => {
   const g = meet('coach'); assert.equal(g.scene?.kind || (g.bruised ? 'after' : g.payback ? 'soon' : ''), 'after'); const h = G.newGame(PLACES.findIndex((v) => v.guest === 'coach') * PLACE_LENGTH, () => 0); let t = 0; while (h.scene?.kind !== 'beat' && t < 30) { if (h.guest && h.guest.x < 172 && !h.guest.mad) G.punch(h); film(h, 0.05); t += 0.05; } assert.equal(h.scene.kind, 'beat'); assert.ok(film(h, 7).includes('beaten')); assert.ok(h.bruised > 20); play(h, 26); assert.equal(h.bruised, 0);
@@ -154,16 +159,34 @@ test('the weekly average leaves out this week and weeks before the first run', (
 test('friends leave before a stranger shows up', () => { const g = G.newGame(40, () => 0); let both = 0; play(g, 60, () => { if (g.scene) return; if (g.guest && g.friend && !g.friend.fell && !g.friend.nope && Math.abs(g.guest.x - g.friend.x) < 20) both += 1; }); assert.equal(both, 0); });
 test('game: he slims down again by running, and sprinting is quicker', () => { const time = (fast) => { const g = G.newGame(40, () => 0.99); g.fat = 6; if (fast) G.hold(g, 'fast', true); let t = 0; while (g.fat && t < 120) { play(g, 0.5); t += 0.5; } assert.ok(g.slim > 0); return t; }; const jog = time(false); assert.ok(jog < 60, `${jog}`); assert.ok(time(true) < jog * 0.6); });
 test('a round belly at every size stays inside the frame', () => { for (let belly = 6; belly <= 18; belly += 1) for (const mode of ['run', 'jump', 'stand']) for (let frame = 0; frame < 12; frame += 3) { const p = drawTrev({ mode, belly, frame, air: frame / 11 }); for (let y = 0; y < p.h; y += 1) assert.ok(!p.d[y * p.w] && !p.d[y * p.w + p.w - 1]); } });
-test('renpho: both kinds of export, either unit, missing values, one weigh-in a day', () => {
-  const a = parseRenpho('\ufeffDate,Time,Weight(kg),BMI,Body Fat(%),Muscle Mass(kg),BMR(kcal),Metabolic Age,Remarks\r\n2026.12.28,19:00:00,81.0,24.6,21.0,60.1,1700,37,\r\n2026.12.28,06:40:10,80.0,24.3,20.1,60.5,1690,36,"a, b"\r\n2026.12.27,06:41:00,80.4,--,--,--,--,--,\r\nbad,row\r\n');
-  assert.deepEqual(a.days['2026-12-28'], { weight: 80, fat: 20.1, muscle: 60.5, age: 36, bmi: 24.3, bmr: 1690 }); assert.deepEqual(a.days['2026-12-27'], { weight: 80.4 }); assert.equal(a.skipped, 1);
-  const b = parseRenpho('Time of Measurement,Weight(lb),Fat-free Body Weight(lb),Visceral Fat\n"12/28/2026, 06:40:10 AM",180,144.0,9\n'); near(b.days['2026-12-28'].weight, 81.65); near(b.days['2026-12-28'].lean, 65.32); assert.equal(b.days['2026-12-28'].visceral, 9);
-  assert.throws(() => parseRenpho('hello'), /Renpho/); assert.throws(() => parseRenpho('Date,Time,Weightless\n'), /weights/);
-});
 test('game: a few snacks are enough to show', () => { const g = G.newGame(40, () => 0.99); play(g, 60, () => { if (g.row < 4 && g.snack && g.snack.x < 158) G.jump(g); if (g.row === 4 && !g.peak) g.peak = g.fat; }); assert.ok(g.peak > 7, `${g.peak}`); });
 test('phone: what the ready-made Shortcut sends', () => {
   const list = (k, rows) => ['dates', 'values', 'unit', 'source'].map((p, i) => `[${k} ${p}]\n${rows.map((r) => r[i]).join('\n')}`).join('\n'); const at = (h) => `2026-12-28T${h}:00:00-07:00`;
   const text = [list('weight', [[at('06'), '180.4', 'lb', 'Renpho Health']]), list('fat', [[at('06'), '20.1', '%', 'Renpho Health']]), list('bmi', []), list('lean', [[at('06'), '65', 'kg', 'Renpho Health']]), list('steps', [[at('08'), '3,000', 'count', 'Connect'], [at('12'), '4500', 'count', 'Connect'], [at('08'), '2900', 'count', 'iPhone'], [at('13'), '200', 'count', 'iPhone']]), list('active', [[at('08'), '418.4', 'kJ', 'Connect']]), list('flights', []), list('rhr', [[at('00'), '52', 'count/min', 'Connect']]), '[sleep starts]\n\n[sleep ends]\n\n[sleep stages]\n'].join('\n');
   const r = parsePhone(text); assert.deepEqual(r.problems, []); assert.deepEqual(r.days, { '2026-12-28': { weight: 81.83, fat: 20.1, lean: 65, rhr: 52, steps: 7500, active: 100 } });
   assert.deepEqual(parsePhone('[weight dates]\n2026-12-28\n2026-12-27\n[weight values]\n80\n81\n[weight unit]\nkg\nkg\n[weight source]\nA').days, { '2026-12-28': { weight: 80 }, '2026-12-27': { weight: 81 } }, 'a short source list is ignored');
+});
+test('history: every month from the first run, months averaged, and three ways to sort', () => {
+  const r = (id, date, distance, moving) => ({ id, date, distance, moving }); const runs = [r('c', '2026-03-02', 5000, 1500), r('b', '2025-12-30', 800, 100), r('a', '2025-12-01', 9000, 3600)];
+  assert.deepEqual(runMonths(runs, '2026-04-01').map((m) => [m.month, m.count]), [['2025-12', 2], ['2026-01', 0], ['2026-02', 0], ['2026-03', 1], ['2026-04', 0]]); assert.deepEqual(sortRuns(runs, 'far').map((x) => x.id), ['a', 'c', 'b']); assert.deepEqual(sortRuns(runs, 'fast').map((x) => x.id), ['c', 'a']);
+  const days = fillIn({ '2026-01-01': { weight: 80, fat: 20 }, '2026-01-02': { weight: 82 }, '2026-02-01': { steps: 9 } }); assert.equal(days['2026-01-01'].fatMass, 16); assert.deepEqual(bodyMonths(days, ['weight', 'steps']), [{ month: '2026-02', steps: 9 }, { month: '2026-01', weight: 81 }]);
+});
+test('moon: real full moons, and only at night in Ogden', () => {
+  for (const [iso] of [['2024-01-25T17:54:00Z'], ['2025-11-05T13:19:00Z'], ['2026-03-03T11:38:00Z'], ['2026-08-28T04:18:00Z']]) assert.ok(Math.abs(fullMoon(Date.parse(iso) - 5e8) - Date.parse(iso)) < 3600000, iso);
+  assert.ok(wolfNight(Date.parse('2026-03-03T06:00:00Z'))); assert.ok(!wolfNight(Date.parse('2026-03-03T20:00:00Z')), 'daytime'); assert.ok(!wolfNight(Date.parse('2026-03-12T06:00:00Z')));
+});
+const egg = (kind, w = 280) => { const g = G.newGame(700, () => 0.99); Object.assign(g, { played: true, next: 99, meet: 99, ghost: '7:45 PACE' }); E.hatch(g, kind, w); return g; };
+test('eggs: wait for the moose or lose, chase the raccoon, jump the skunk', () => {
+  const calm = egg('moose'); assert.ok(film(calm, 14).includes('moose')); assert.equal(calm.egg, null); assert.equal(calm.scene, null);
+  const rude = egg('moose'); const seen = []; for (let i = 0; i < 90; i += 1) { if (rude.egg?.halt) G.punch(rude); seen.push(...film(rude, 0.1)); } assert.ok(seen.includes('moosed')); assert.equal(rude.scene.kind, 'over'); assert.equal(rude.scene.by, 'moose'); G.jump(rude); assert.equal(rude.scene, null); assert.equal(rude.ghost, '7:45 PACE');
+  assert.ok(film(egg('raccoon'), 20).includes('robbed')); const fast = egg('raccoon'); G.hold(fast, 'fast', true); const got = film(fast, 12); assert.ok(got.includes('raccoon') && got.includes('snack')); assert.ok(!got.includes('robbed'));
+  const close = egg('skunk'); assert.ok(film(close, 6).includes('skunk')); assert.ok(close.stink > 10); const over = egg('skunk'); let hit = []; for (let i = 0; i < 400; i += 1) { if (over.egg && over.egg.x - 140 < 26 && over.egg.x > 140) G.jump(over); hit.push(...film(over, 1 / 60)); } assert.ok(!hit.includes('skunk'), 'jumped clean over');
+});
+test('eggs: hot dogs, tacos, the ghost, and the way out of the cave', () => {
+  const eat = (every) => { const g = egg('contest'); const seen = []; for (let i = 0; i < 60 * 16; i += 1) { if (g.scene?.kind === 'contest' && every && i % every === 0) G.punch(g); seen.push(...film(g, 1 / 60)); } return { g, seen }; }; const win = eat(12); assert.ok(win.seen.includes('ate')); assert.ok(win.g.fat > 9); const lose = eat(0); assert.ok(lose.seen.includes('outate')); assert.equal(lose.g.fat, 0);
+  const g = G.newGame(700, () => 0.99); const all = []; for (let i = 0; i < 60 * 60 && !g.gotta; i += 1) { if (g.snack && g.snack.x < 158) G.jump(g); all.push(...film(g, 1 / 60)); } assert.ok(all.includes('gotta'), 'three tacos in a row'); G.hold(g, 'fast', true); assert.ok(film(g, 22).includes('relief'));
+  const late = G.newGame(700, () => 0.99); E.urge(late, 68); assert.ok(film(late, 16).includes('oops'));
+  assert.ok(film(egg('ghost'), 14).includes('ghost')); const beat = egg('ghost'); film(beat, 1.2); G.hold(beat, 'fast', true); assert.ok(film(beat, 8).includes('outran')); const none = G.newGame(); none.played = true; for (let i = 0; i < 20; i += 1) assert.notEqual(E.nextEgg(none), 'ghost');
+  const c = G.newGame(700, () => 0.99); c.scene = { kind: 'cave', t: 1 }; c.grudge = 0; G.jump(c); G.jump(c); G.hold(c, 'slow', true); G.hold(c, 'fast', true); G.punch(c); assert.equal(c.scene.kind, 'escape'); G.letGo(c); film(c, 7); assert.equal(c.scene, null); assert.ok(c.feared);
+  const w = G.newGame(700, () => 0.99); w.wolf = true; assert.ok(film(w, 16).includes('howl'));
 });

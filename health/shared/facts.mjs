@@ -9,7 +9,7 @@ export function bodyNow(days, today) {
   const week = s.filter((x) => x.date > addDays(today, -7)); const month = changeOver(w, today, 28);
   // Where he started: the average of the first five readings. The cartoon is drawn against this.
   const start = (x) => (x.length ? mean(x.slice(0, 5).map((p) => p.value)) : null); const last = fresh(w);
-  return { weight: last ? trailingAverage(w, last.date).value : null, weighed: w.at(-1)?.date || null, month: month.ok ? month.delta : null, start: start(w), fat: fresh(f)?.value ?? null, startFat: start(f), sleep: s.length && daysBetween(s.at(-1).date, today) <= 2 ? s.at(-1) : null, sleepAvg: week.length > 2 ? mean(week.map((x) => x.value)) : null };
+  return { weight: last ? trailingAverage(w, last.date).value : null, weighed: w.at(-1)?.date || null, month: month.ok ? month.delta : null, start: start(w), fat: fresh(f)?.value ?? null, startFat: start(f), startLean: start(series(days, 'lean')), startBmi: start(series(days, 'bmi')), sleep: s.length && daysBetween(s.at(-1).date, today) <= 2 ? s.at(-1) : null, sleepAvg: week.length > 2 ? mean(week.map((x) => x.value)) : null };
 }
 export function bodyFacts(days, race, now) {
   const today = localDate(now); const b = bodyNow(days, today); const lb = (kg) => `${Math.abs(kgToLb(kg)).toFixed(1)} lb`; const left = daysBetween(today, race.date);

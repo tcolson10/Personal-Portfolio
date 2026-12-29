@@ -6,7 +6,7 @@ import { openMemory, wrapFirestore } from '../server/db.mjs';
 import { loadConfig, parseAccount } from '../server/config.mjs';
 import { decrypt } from '../server/crypto.mjs';
 import { limitState } from '../server/strava.mjs';
-import { openSandbox, SANDBOX_TOKEN } from '../sandbox/seed.mjs';
+import { encodePolyline, openSandbox, SANDBOX_TOKEN } from '../sandbox/seed.mjs';
 
 const ORIGIN = 'https://site.test'; const OWNER = 'strava:777'; const CONN = `health/${OWNER}/state/strava`; const DAY = 86400000;
 const ACCOUNT = JSON.stringify({ project_id: 'p', client_email: 'a@b', private_key: 'k' });
@@ -52,9 +52,21 @@ const upload = (token, raw, headers = {}) => send('POST', '/api/health/ingest', 
 
 test('signed-out visitors get nothing private', async () => {
   for (const [m, p] of [['GET', 'home'], ['GET', 'runs/1'], ['POST', 'roast'], ['POST', 'phone'], ['DELETE', 'phone'], ['POST', 'erase'], ['POST', 'strava/sync'], ['POST', 'strava/bests'], ['POST', 'strava/disconnect'], ['POST', 'logout']]) assert.equal((await send(m, `/api/health/${p}`, m === 'GET' ? {} : { body: {} })).status, 401, p);
-  const r = await send('GET', '/health/runs'); const t = await r.text();
+  const r = await send('GET', '/health/settings'); const t = await r.text();
   assert.equal(r.status, 401); assert.ok(!t.includes('app.js') && !/marathon|777/i.test(t)); assert.match(r.headers.get('cache-control'), /private, no-store/); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  const open = await send('GET', '/health'); const o = await open.text(); assert.equal(open.status, 200); assert.ok(o.includes('trev-guest') && !/777|weight|body fat/i.test(o)); assert.match(open.headers.get('x-robots-tag'), /noindex/); assert.equal((await send('GET', '/health/signin')).status, 200);
   assert.equal((await send('GET', '/api/health/home', { cookie: '__Host-th_session=forged' })).status, 401); assert.equal((await send('POST', '/api/health/sandbox/enter')).status, 404); assert.equal(claude.sent.length, 0);
+});
+test('visitors see body numbers, and runs only when the owner says so', async () => {
+  const at = { lat: 41.2, lng: -111.9 }; const line = { lat: Array.from({ length: 60 }, (_, i) => at.lat + i * 0.001), lng: Array.from({ length: 60 }, () => at.lng) };
+  fake.list = [act(1, { private: false, visibility: 'everyone', map: { summary_polyline: encodePolyline(line.lat, line.lng) } }), act(2, { private: true, visibility: 'only_me' }), act(4)];
+  const { cookie } = await signIn(); const key = await phoneKey(cookie); assert.equal((await upload(key, '[weight dates]\n2026-12-01T07:00:00-07:00\n[weight lb]\n150\n')).status, 200);
+  const shut = await send('GET', '/api/health/open/home'); const s = await shut.json(); assert.equal(shut.status, 200); assert.equal(s.runs.length, 0); assert.equal(s.outline, null); assert.equal(Object.keys(s.days).length, 1); assert.equal((await send('GET', '/api/health/open/runs/1')).status, 404); assert.equal((await send('GET', '/health/body')).status, 200);
+  app = make({ ...ENV, HEALTH_PUBLIC_RUNS: '1' }); const res = await send('GET', '/api/health/open/home'); const text = await res.text(); const o = JSON.parse(text); assert.match(res.headers.get('cache-control'), /s-maxage=60/);
+  assert.deepEqual(o.runs.map((r) => r.name), ['Run 1'], 'private and unknown runs stay out'); assert.ok(!/"(time|start|elapsed|origin|result|line)"|T14:00|777|41\.2|111\.9/.test(text), 'no start times, places or account');
+  assert.ok(!['1', 1].includes(o.runs[0].id)); assert.ok(Math.max(...o.outline.lat.filter((v) => v !== null)) < 0.06 && o.outline.lat[0] === null && o.outline.lat.at(-1) === null, 'moved to nowhere, ends cut off');
+  const run = await (await send('GET', `/api/health/open/runs/${o.runs[0].id}`)).json(); assert.ok(run.track.t.length === 3 && !JSON.stringify(run).includes('41.2')); assert.equal((await send('GET', '/api/health/open/runs/1')).status, 404); assert.equal((await send('POST', '/api/health/open/home', { body: {} })).status, 401);
+  assert.equal((await send('GET', '/api/health/home')).status, 401);
 });
 test('oauth: read-only scope, state is bound, single-use and expiring', async () => {
   const s = await start(); const u = new URL(s.to); assert.equal(u.searchParams.get('scope'), 'read,activity:read,activity:read_all'); assert.equal(u.searchParams.get('redirect_uri'), `${ORIGIN}/api/health/strava/callback`); assert.ok(!s.to.includes('shh'));
@@ -173,11 +185,6 @@ test('fastest times: read once, kept across syncs, dropped when the run changes,
   fake.list[0] = act(1, { distance: 5200, best_efforts }); await hook({ object_id: 1, aspect_type: 'update' }); assert.deepEqual((await of('1')).best, { k5: 1500 });
   const m = await db.get(`health/${OWNER}/runs/2026-12`); m.runs[1].bestAt = Date.now() - 6.1 * DAY; await db.set(`health/${OWNER}/runs/2026-12`, m); fake.fail = () => fake.J({}, 500); await cron(); assert.equal((await db.get(`health/${OWNER}/runs/2026-12`)).runs[1].best, undefined);
   fake.fail = () => fake.J({}, 429); assert.equal((await read()).error, 'rate_limited'); assert.equal((await home(cookie)).runs.length, 3, 'a limit changes nothing');
-});
-test('a renpho export adds to what the phone sent, and only the owner can send one', async () => {
-  const text = 'Date,Time,Weight(kg),Body Fat(%),Muscle Mass(kg),Metabolic Age\n2026.12.28,06:40:10,80.0,20.1,60.5,36\n'; assert.equal((await send('POST', '/api/health/body/file', { body: { text } })).status, 401);
-  const { cookie } = await signIn(); await upload(await phoneKey(cookie), '[sleep]\n2026-12-27T22:00:00-07:00 | 2026-12-28T05:00:00-07:00 | Core'); const go = (t) => send('POST', '/api/health/body/file', { cookie, body: { text: t } });
-  assert.deepEqual(await (await go(text)).json(), { days: 1, skipped: 0 }); await go(text); const d = (await home(cookie)).days['2026-12-28']; assert.equal(d.sleep, 420); assert.equal(d.muscle, 60.5); assert.equal(d.age, 36); assert.equal((await go('nope')).status, 400); assert.equal(claude.sent.length, 0);
 });
 test('phone: a bare key works, step counts only go up, and a wrong key says so', async () => {
   const { cookie } = await signIn(); const token = await phoneKey(cookie); const go = (n) => upload(token, `[steps dates]\n2026-12-28\n[steps values]\n${n}`, { authorization: token }); assert.equal((await go(5000)).status, 200); await go(1200); assert.equal((await home(cookie)).days['2026-12-28'].steps, 5000); await go(9000); assert.equal((await home(cookie)).days['2026-12-28'].steps, 9000);

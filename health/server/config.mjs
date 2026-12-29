@@ -17,6 +17,8 @@ export function loadConfig(env = process.env) {
     origin: (env.HEALTH_ORIGIN || '').replace(/\/$/, '') || null,
     firebase: sandbox ? null : parseAccount(env.FIREBASE_SERVICE_ACCOUNT),
     claudeKey: sandbox ? null : env.ANTHROPIC_API_KEY || null, claudeModel: env.HEALTH_ROAST_MODEL || 'claude-opus-5-6',
+    // Strava only lets an app show runs to the runner. Visitors get them only if the owner has decided to turn this on.
+    publicRuns: sandbox || env.HEALTH_PUBLIC_RUNS === '1',
     encryptionKey: env.TOKEN_ENCRYPTION_KEY || null, previousEncryptionKey: env.TOKEN_ENCRYPTION_KEY_PREVIOUS || null,
     cronSecret: env.CRON_SECRET || null,
     strava: {

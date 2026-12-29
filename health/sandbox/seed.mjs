@@ -44,7 +44,7 @@ export async function seed(db, now) {
   const addRun = async (date, time, distance, pace, { name = 'Easy loop', indoor = false } = {}) => {
     const start = zonedToUtc(date, time); if (Date.parse(start) > now - 7200000) return;
     const moving = Math.round(distance * pace); const track = indoor ? null : makeTrack(distance, moving, Math.round(distance) + Number(date.slice(-2))); id += 1;
-    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null, best: Object.fromEntries(RECORDS.filter(([, , m]) => !indoor && distance >= m).map(([k, , m]) => [k, Math.round(m * pace * 0.985)])) };
+    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), open: name !== 'Cruise intervals', name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null, best: Object.fromEntries(RECORDS.filter(([, , m]) => !indoor && distance >= m).map(([k, , m]) => [k, Math.round(m * pace * 0.985)])) };
     await db.set(`${at}/tracks/${id}`, { at: now, json: JSON.stringify(track) });
   };
   const first = weekStart(addDays(today, -7 * 30));
@@ -58,10 +58,10 @@ export async function seed(db, now) {
     else await addRun(addDays(wk, 5), '07:30:00', (6400 + w * 390) * cut, pace + 0.014, { name: 'Long run' });
   }
   for (const [m, runs] of Object.entries(months)) await db.set(`${at}/runs/${m}`, { at: now, runs });
-  const days = {}; let weight = 82.4;
-  for (let i = 200; i >= 0; i -= 1) {
+  const days = {}; let weight = 85;
+  for (let i = 430; i >= 0; i -= 1) {
     weight += -0.012 + (rnd() - 0.5) * 0.05; const d = {}; const asleep = Math.round(390 + rnd() * 100);
-    if (rnd() > 0.38 || !i) { d.weight = Number((weight + (rnd() - 0.5) * 0.9).toFixed(2)); d.fat = Number((21 - (200 - i) * 0.008 + (rnd() - 0.5) * 0.7).toFixed(2)); const lean = d.weight * (1 - d.fat / 100); Object.assign(d, { lean: Number(lean.toFixed(2)), muscle: Number((lean * 0.95).toFixed(2)), bone: Number((lean * 0.05).toFixed(2)), age: Math.round(36 + (d.fat - 20) * 1.5), bmi: Number((d.weight / 3.3).toFixed(1)), visceral: Math.round(d.fat / 2.3), skeletal: Number((66 - d.fat * 0.75).toFixed(1)), water: Number((72 - d.fat * 0.7).toFixed(1)), bmr: Math.round(370 + 21.6 * lean) }); }
+    if (rnd() > 0.38 || !i) { d.weight = Number((weight + (rnd() - 0.5) * 0.9).toFixed(2)); d.fat = Number((23 - (430 - i) * 0.012 + (rnd() - 0.5) * 0.7).toFixed(2)); const lean = d.weight * (1 - d.fat / 100); Object.assign(d, { lean: Number(lean.toFixed(2)), bmi: Number((d.weight / 3.3).toFixed(1)) }); }
     if (i <= 90 && (rnd() > 0.12 || !i)) Object.assign(d, { sleep: asleep, deep: Math.round(asleep * 0.16), rem: Math.round(asleep * 0.22) });
     if (i <= 30) Object.assign(d, { steps: Math.round(5200 + rnd() * 8000), active: Math.round(320 + rnd() * 600), flights: Math.round(rnd() * 18), rhr: Math.round(54 + rnd() * 5) });
     if (Object.keys(d).length) days[addDays(today, -i)] = d;

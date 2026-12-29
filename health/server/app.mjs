@@ -3,11 +3,12 @@ import { openFirestore } from './db.mjs';
 import { HttpError, html, json, rateLimit, readJson, redirect } from './http.mjs';
 import * as auth from './auth.mjs';
 import * as strava from './strava.mjs';
-import { addFile, createKey, eraseBody, ingest, PHONE, readBody, removeKey } from './body.mjs';
+import { createKey, eraseBody, ingest, PHONE, readBody, removeKey } from './body.mjs';
 import { eraseRoasts, freshRoasts } from './roast.mjs';
 import { appPage, privacyPage, signInPage } from './page.mjs';
 import { safeEqual } from './crypto.mjs';
-import { splitsFrom, decodePolyline, projectRoute } from '../shared/track.mjs';
+import { splitsFrom, decodePolyline, hidePlace, projectRoute } from '../shared/track.mjs';
+import { openHome, openId, openRun } from './open.mjs';
 import { DEFAULT_RACE } from '../shared/defaults.mjs';
 
 const KB = 1024;
@@ -37,12 +38,12 @@ export function createApp(deps = {}) {
     try {
       if (!path.startsWith('/api/health')) {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed.');
-        if (path === '/health/privacy') return html(privacyPage());
+        if (path === '/health/privacy') return html(privacyPage(config.publicRuns));
         const code = url.searchParams.get('s');
         if (!config.sandbox && !canSignIn(config)) return html(signInPage(ctx), 503);
         ctx.db = await getDb();
         const owner = await auth.sessionOwner(ctx, req);
-        return owner ? html(appPage()) : html(signInPage(ctx, code), 401);
+        if (owner) return path === '/health/signin' ? redirect('/health') : html(appPage()); return OPEN.test(path) && !code ? html(appPage(true)) : html(signInPage(ctx, code), path === '/health/signin' ? 200 : 401);
       }
       const parts = path.replace(/^\/api\/health\/?/, '').split('/').filter(Boolean).map((p) => decodeURIComponent(p));
       label = parts.slice(0, 2).map((p) => (/^[a-z-]{1,20}$/.test(p) ? p : ':id')).join('/');
@@ -114,6 +115,14 @@ async function route(ctx, req, url, p, getDb) {
     return callback(ctx, req, url);
   }
 
+  // ---- What anybody may look at. Read only, and cut down in open.mjs. ----
+  if (p[0] === 'open' && m === 'GET') {
+    ctx.db = await getDb(); const keep = { 'Cache-Control': 'public, max-age=0, s-maxage=60', Vary: 'Accept-Encoding' };
+    if (is('GET', 'open', 'home')) return json(openHome(await home(ctx, ctx.owner, openRun), config), 200, keep);
+    if (is('GET', 'open', 'runs', '*') && config.publicRuns) return json(await detail(ctx, ctx.owner, p[2], true), 200, keep);
+    throw new HttpError(404, 'Not found.');
+  }
+
   // ---- Everything below belongs to the signed-in owner ----
   ctx.db = await getDb();
   const owner = await auth.sessionOwner(ctx, req);
@@ -121,19 +130,12 @@ async function route(ctx, req, url, p, getDb) {
   if (m !== 'GET') auth.assertSameOrigin(ctx, req);
 
   if (is('GET', 'home')) return json(await home(ctx, owner));
-  if (is('GET', 'runs', '*')) {
-    const run = (await strava.listRuns(ctx.db, owner)).find((r) => r.id === p[1]);
-    if (!run) throw new HttpError(404, 'That run isn’t here.');
-    let track = null; let notice = null;
-    try { track = await strava.runDetail(ctx, owner, run.id); } catch (e) { if (!(e instanceof strava.ProviderError)) throw e; notice = PROVIDER[e.code] || PROVIDER.unavailable; }
-    return json({ track, outline: run.line ? decodePolyline(run.line) : null, splits: track ? { imperial: splitsFrom(track, 1609.344), metric: splitsFrom(track, 1000) } : null, notice });
-  }
+  if (is('GET', 'runs', '*')) return json(await detail(ctx, owner, p[1]));
   if (is('POST', 'roast')) return json(await freshRoasts(ctx, owner));
   if (is('POST', 'logout')) { if (!config.sandbox) await auth.endSession(ctx, req); // everyone in a preview shares one session
     return json({ ok: true }, 200, { 'Set-Cookie': auth.setCookie(ctx.secure, 'th_session', '', 0) }); }
   if (config.sandbox) throw new HttpError(m === 'GET' ? 404 : 400, m === 'GET' ? 'Not found.' : 'This is a preview, so that is switched off.');
   if (is('POST', 'phone')) return json(await createKey(ctx, owner), 201);
-  if (is('POST', 'body', 'file')) { await rateLimit(ctx.db, 'file', 20, 900); return json(await addFile(ctx, owner, String((await readJson(req, 3 * KB * KB)).text || ''))); }
   if (is('DELETE', 'phone')) { await removeKey(ctx, owner); return json({ ok: true }); }
   if (is('POST', 'strava', 'sync')) { await rateLimit(ctx.db, 'sync', 2, 60); return json(await strava.syncStrava(ctx, owner)); }
   // Four goes of twenty leaves some of Strava's hundred reads per 15 minutes for everything else.
@@ -147,21 +149,32 @@ async function route(ctx, req, url, p, getDb) {
   throw new HttpError(404, 'Not found.');
 }
 
+const OPEN = /^\/health(\/(runs(\/[\w-]+)?|body))?\/?$/;
+/** One run in full. Visitors get it without its place on the map, and can't use up Strava's request limit. */
+async function detail(ctx, owner, id, open = false) {
+  const run = (await strava.listRuns(ctx.db, owner)).find((r) => (open ? r.open && openId(r.id) === id : r.id === id)); if (!run) throw new HttpError(404, 'That run isn’t here.');
+  let track = null; let notice = null;
+  try { if (open && !(await strava.hasTrack(ctx.db, owner, run.id))) await rateLimit(ctx.db, 'open-track', 25, 900); track = await strava.runDetail(ctx, owner, run.id); } catch (e) { if (e instanceof strava.ProviderError) notice = PROVIDER[e.code] || PROVIDER.unavailable; else if (open && e.status === 429) notice = 'A lot of people are looking right now, so this is only the outline. Try again in a few minutes.'; else throw e; }
+  const outline = run.line ? decodePolyline(run.line) : null; const splits = track ? { imperial: splitsFrom(track, 1609.344), metric: splitsFrom(track, 1000) } : null;
+  return { track: open ? hidePlace(track) : track, outline: open ? hidePlace(outline) : outline, splits, notice };
+}
 const THUMB = 48;
 /** A route as a small line of points in a square, for the list. */
-function thumb(line) {
-  const g = line ? decodePolyline(line) : null; const p = g && projectRoute(g.lat, g.lng, THUMB, THUMB, 4); if (!p) return null;
-  const step = Math.max(1, (g.lat.length - 1) / 40); const out = [];
-  for (let i = 0; i < g.lat.length; i += step) out.push(p.at(g.lat[Math.round(i)], g.lng[Math.round(i)]).map((v) => Number(v.toFixed(1))).join(' '));
+function thumb(g) {
+  const p = g && projectRoute(g.lat, g.lng, THUMB, THUMB, 4); if (!p) return null;
+  const ok = g.lat.map((_, i) => i).filter((i) => g.lat[i] != null && g.lng[i] != null); const step = Math.max(1, (ok.length - 1) / 80); const out = [];
+  for (let i = 0; i < ok.length; i += step) { const k = ok[Math.round(i)]; out.push(p.at(g.lat[k], g.lng[k]).map((v) => Number(v.toFixed(1))).join(' ')); }
   return `M${out.join('L')}`;
 }
-async function home(ctx, owner) {
-  const [runs, days, conn, phone] = await Promise.all([strava.listRuns(ctx.db, owner), readBody(ctx.db, owner), ctx.db.get(strava.CONN(owner)), ctx.db.get(PHONE(owner))]);
+/** `open` is the visitor's cut of each run. */
+async function home(ctx, owner, open = null) {
+  const [all, days, conn, phone] = await Promise.all([strava.listRuns(ctx.db, owner), readBody(ctx.db, owner), ctx.db.get(strava.CONN(owner)), ctx.db.get(PHONE(owner))]);
+  const runs = open ? all.filter((r) => ctx.config.publicRuns && r.open) : all; const shape = (line) => { const g = line ? decodePolyline(line) : null; return open ? hidePlace(g) : g; };
   return {
     now: new Date().toISOString(), sandbox: ctx.config.sandbox, origin: ctx.origin, race: DEFAULT_RACE, ai: Boolean(ctx.config.claudeKey),
     strava: { status: ctx.config.sandbox ? 'sandbox' : conn?.status || 'disconnected', syncedAt: conn?.syncedAt || null, error: conn?.error || null, stale: Boolean(conn?.stale), unread: runs.filter(strava.unread).length },
     phone: { on: Boolean(phone?.hash), last: phone?.last || null, result: phone?.result || null },
-    runs: runs.map(({ line, bestAt, ...r }) => ({ ...r, thumb: thumb(line) })), outline: runs[0]?.line ? decodePolyline(runs[0].line) : null, days,
+    runs: runs.map((r) => { const { line, bestAt, open: _, ...rest } = r; return { ...(open ? open(rest) : rest), thumb: thumb(shape(line)) }; }), outline: shape(runs[0]?.line), days,
   };
 }
 

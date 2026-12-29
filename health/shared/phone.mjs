@@ -5,12 +5,14 @@
 import { parseTimestamp } from './dates.mjs';
 import { KG_PER_LB } from './units.mjs';
 
+// One number a day is cheap to send, so those go back twenty years. Steps come in hundreds a day, so they go back a month and add up from there.
+const EVER = 7300;
 /** [key, name in Apple Health's Shortcuts list, days to look back, how a day is made up, allowed range]. The Shortcut is built from this too. */
 export const KINDS = [
-  ['weight', 'Weight', 365, 'mass', [30, 300]], ['fat', 'Body Fat Percentage', 365, 'one', [2, 70]], ['bmi', 'Body Mass Index', 365, 'one', [10, 80]], ['lean', 'Lean Body Mass', 365, 'mass', [20, 250]],
-  ['steps', 'Steps', 10, 'sum', [0, 100000]], ['active', 'Active Calories', 10, 'sum', [0, 20000]], ['flights', 'Flights Climbed', 10, 'sum', [0, 2000]], ['rhr', 'Resting Heart Rate', 30, 'one', [25, 150]],
+  ['weight', 'Weight', EVER, 'mass', [30, 300]], ['fat', 'Body Fat Percentage', EVER, 'one', [2, 70]], ['bmi', 'Body Mass Index', EVER, 'one', [10, 80]], ['lean', 'Lean Body Mass', EVER, 'mass', [20, 250]],
+  ['steps', 'Steps', 30, 'sum', [0, 100000]], ['active', 'Active Calories', 30, 'sum', [0, 20000]], ['flights', 'Flights Climbed', 30, 'sum', [0, 2000]], ['rhr', 'Resting Heart Rate', EVER, 'one', [25, 150]],
 ];
-export const SLEEP_DAYS = 30;
+export const SLEEP_DAYS = 400;
 const BY_KEY = Object.fromEntries(KINDS.map(([key, , , how, range]) => [key, { how, range }]));
 const LIMIT = 60000;
 const HEAD = new RegExp(`^\\s*\\[(${Object.keys(BY_KEY).join('|')}|sleep)(?: ([a-z%]+))?\\]\\s*$`, 'i');

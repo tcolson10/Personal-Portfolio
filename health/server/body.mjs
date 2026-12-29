@@ -1,7 +1,6 @@
 import { HttpError, rateLimit, readText } from './http.mjs';
 import { randomToken, sha256 } from './crypto.mjs';
 import { parsePhone } from '../shared/phone.mjs';
-import { parseRenpho } from '../shared/renpho.mjs';
 
 export const PHONE = (owner) => `health/${owner}/state/phone`;
 const BODY = (owner) => `health/${owner}/body`; // one document per year
@@ -33,13 +32,6 @@ export async function mergeDays(t, owner, days) {
   });
 }
 const sane = (days) => Object.entries(days).filter(([d]) => d >= '2010-01-01' && Date.parse(d) < Date.now() + 86400000);
-/** The Renpho app's own export, picked by the signed-in owner. It adds to what the phone sent. */
-export async function addFile(ctx, owner, text) {
-  let r; try { r = parseRenpho(text); } catch (e) { throw new HttpError(400, e.message); }
-  const all = sane(r.days); if (!all.length) throw new HttpError(400, 'No weigh-ins could be read from that file.');
-  await ctx.db.tx((t) => mergeDays(t, owner, Object.fromEntries(all)));
-  return { days: all.length, skipped: r.skipped };
-}
 /** One line for the phone to show when it is done. */
 function summary(days, skipped) {
   const say = [['weight', 'weigh-in', 'weigh-ins'], ['sleep', 'night of sleep', 'nights of sleep'], ['steps', 'day of steps', 'days of steps']].map(([k, one, many]) => [days.filter((d) => d[k] != null).length, one, many]).map(([n, one, many]) => `${n || 'no'} ${n === 1 ? one : many}`);
