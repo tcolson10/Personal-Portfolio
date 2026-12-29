@@ -25,6 +25,8 @@ export async function mergeDays(t, owner, days) {
       const was = all[date] || {}; const now = { ...was, ...d };
       // An upload can start in the middle of a night. The longer record is the whole one.
       if (was.sleep > (d.sleep || 0)) Object.assign(now, { sleep: was.sleep, deep: was.deep ?? null, rem: was.rem ?? null });
+      // The first day of an upload is cut short, and today isn't over. These only ever go up.
+      for (const k of ['steps', 'active', 'flights']) if (was[k] > (now[k] || 0)) now[k] = was[k];
       all[date] = now;
     }
     t.set(`${BODY(owner)}/${y}`, { days: all });
@@ -38,14 +40,19 @@ export async function addFile(ctx, owner, text) {
   await ctx.db.tx((t) => mergeDays(t, owner, Object.fromEntries(all)));
   return { days: all.length, skipped: r.skipped };
 }
+/** One line for the phone to show when it is done. */
+function summary(days, skipped) {
+  const say = [['weight', 'weigh-in', 'weigh-ins'], ['sleep', 'night of sleep', 'nights of sleep'], ['steps', 'day of steps', 'days of steps']].map(([k, one, many]) => [days.filter((d) => d[k] != null).length, one, many]).map(([n, one, many]) => `${n || 'no'} ${n === 1 ? one : many}`);
+  return `Got ${say.join(', ')}.${skipped ? ' Some of it was skipped. See Settings.' : ''}`;
+}
 export async function ingest(ctx, req) {
   await rateLimit(ctx.db, `phone-ip:${ctx.ip}`, 60, 900);
-  const token = /^Bearer (thp_[A-Za-z0-9_-]{43})$/.exec((req.headers.get('authorization') || '').trim())?.[1];
+  const token = /^(?:Bearer )?(thp_[A-Za-z0-9_-]{43})$/.exec((req.headers.get('authorization') || '').trim())?.[1];
   const key = token ? await ctx.db.get(`${KEYS}/${sha256(token)}`) : null;
   if (!key || key.owner !== ctx.owner) throw new HttpError(401, 'Not authorized.');
-  let r; try { r = parsePhone(await readText(req, 2 * 1024 * 1024)); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, e.message); }
+  let r; try { r = parsePhone(await readText(req, 4 * 1024 * 1024)); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, e.message); }
   const all = sane(r.days);
-  const result = { weights: all.filter(([, d]) => d.weight).length, nights: all.filter(([, d]) => d.sleep).length, skipped: r.skipped, problems: r.problems };
+  const result = { weights: all.filter(([, d]) => d.weight).length, nights: all.filter(([, d]) => d.sleep).length, skipped: r.skipped, problems: r.problems, message: summary(all.map(([, d]) => d), r.skipped) };
   if (!all.length && !r.skipped) throw new HttpError(400, 'Nothing arrived. Check that Shortcuts may read Health.');
   await ctx.db.tx(async (t) => { const p = await t.get(PHONE(key.owner)); if (all.length) await mergeDays(t, key.owner, Object.fromEntries(all)); if (p) t.set(PHONE(key.owner), { ...p, last: Date.now(), result }); });
   return result;

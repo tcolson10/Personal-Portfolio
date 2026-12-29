@@ -52,7 +52,7 @@ test('weeks run Monday to Sunday and unknown history is not zero', () => {
   assert.equal(w[3].count, 3); assert.equal(A.rolling(runs, '2026-12-27', 7).distance, 15000); assert.equal(A.rolling([], '2026-12-27', 7).count, 0);
 });
 
-const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420, age: 36, muscle: 60 }]));
+const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420, age: 36, muscle: 60, steps: i % 2 ? 4000 : 9000 }]));
 test('body numbers: averages, change, start and stale readings', () => {
   const b = bodyNow(DAYS, '2026-12-29'); near(b.weight, 80); near(b.month, -2); near(b.start, 82); assert.equal(b.sleep.value, 420); assert.equal(b.fat, 20);
   const old = bodyNow(DAYS, '2027-02-01'); assert.equal(old.weight, null); assert.equal(old.month, null); assert.equal(old.sleep, null); assert.equal(old.weighed, '2026-12-29');
@@ -154,3 +154,9 @@ test('renpho: both kinds of export, either unit, missing values, one weigh-in a 
   assert.throws(() => parseRenpho('hello'), /Renpho/); assert.throws(() => parseRenpho('Date,Time,Weightless\n'), /weights/);
 });
 test('game: a few snacks are enough to show', () => { const g = G.newGame(40, () => 0.99); play(g, 60, () => { if (g.row < 4 && g.snack && g.snack.x < 158) G.jump(g); if (g.row === 4 && !g.peak) g.peak = g.fat; }); assert.ok(g.peak > 7, `${g.peak}`); });
+test('phone: what the ready-made Shortcut sends', () => {
+  const list = (k, rows) => ['dates', 'values', 'unit', 'source'].map((p, i) => `[${k} ${p}]\n${rows.map((r) => r[i]).join('\n')}`).join('\n'); const at = (h) => `2026-12-28T${h}:00:00-07:00`;
+  const text = [list('weight', [[at('06'), '180.4', 'lb', 'Renpho Health']]), list('fat', [[at('06'), '20.1', '%', 'Renpho Health']]), list('bmi', []), list('lean', [[at('06'), '65', 'kg', 'Renpho Health']]), list('steps', [[at('08'), '3,000', 'count', 'Connect'], [at('12'), '4500', 'count', 'Connect'], [at('08'), '2900', 'count', 'iPhone'], [at('13'), '200', 'count', 'iPhone']]), list('active', [[at('08'), '418.4', 'kJ', 'Connect']]), list('flights', []), list('rhr', [[at('00'), '52', 'count/min', 'Connect']]), '[sleep starts]\n\n[sleep ends]\n\n[sleep stages]\n'].join('\n');
+  const r = parsePhone(text); assert.deepEqual(r.problems, []); assert.deepEqual(r.days, { '2026-12-28': { weight: 81.83, fat: 20.1, lean: 65, rhr: 52, steps: 7500, active: 100 } });
+  assert.deepEqual(parsePhone('[weight dates]\n2026-12-28\n2026-12-27\n[weight values]\n80\n81\n[weight unit]\nkg\nkg\n[weight source]\nA').days, { '2026-12-28': { weight: 80 }, '2026-12-27': { weight: 81 } }, 'a short source list is ignored');
+});

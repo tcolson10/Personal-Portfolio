@@ -91,7 +91,9 @@ async function route(ctx, req, url, p, getDb) {
     const synced = await strava.syncStrava(ctx, ctx.owner); if (synced.done) await strava.readBests(ctx, ctx.owner, 60);
     return json({ ok: true, ...synced });
   }
-  if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); return json(await ingest(ctx, req)); }
+  if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); 
+    // The phone shows `message` whatever happens, so a wrong key says so.
+    try { return json(await ingest(ctx, req)); } catch (e) { if (e instanceof HttpError) return json({ error: e.message, message: e.status === 401 ? 'That key doesn’t work. Make a new one in Settings.' : e.message }, e.status); throw e; } }
 
   // ---- Sign-in ----
   if (is('POST', 'sandbox', 'enter')) {

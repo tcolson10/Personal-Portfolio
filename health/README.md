@@ -53,5 +53,5 @@ After the first production deploy, `yarn health:webhook status` shows whether a 
 - **One owner.** Only the configured Strava athlete can sign in, and every request checks again.
 - **Strava's seven days.** Run data is a copy that is hidden and deleted within seven days unless a sync refreshes it. Disconnecting deletes it at once.
 - **No Strava data in AI prompts.** Strava's API agreement forbids it. Claude only gets weight, body fat, sleep and the race. Lines about runs come from `shared/roasts.mjs`.
-- **The phone key can only add** weight and sleep. Only its hash is stored.
+- **The phone key can only add** Apple Health numbers (weight, body fat, BMI, lean mass, sleep, steps, calories, floors, resting heart rate). Only its hash is stored.
 - **This repository is public.** No personal numbers in code, tests or commits. The sandbox routes are in the open Pacific.
