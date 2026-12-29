@@ -3,6 +3,7 @@
 import { openMemory } from '../server/db.mjs';
 import { sha256 } from '../server/crypto.mjs';
 import { mergeDays } from '../server/body.mjs';
+import { RECORDS } from '../shared/analytics.mjs';
 import { addDays, localDate, weekStart, zonedToUtc } from '../shared/dates.mjs';
 
 export const SANDBOX_TOKEN = 'sandbox-session-synthetic-data-only';
@@ -43,7 +44,7 @@ export async function seed(db, now) {
   const addRun = async (date, time, distance, pace, { name = 'Easy loop', indoor = false } = {}) => {
     const start = zonedToUtc(date, time); if (Date.parse(start) > now - 7200000) return;
     const moving = Math.round(distance * pace); const track = indoor ? null : makeTrack(distance, moving, Math.round(distance) + Number(date.slice(-2))); id += 1;
-    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null };
+    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null, best: Object.fromEntries(RECORDS.filter(([, , m]) => !indoor && distance >= m).map(([k, , m]) => [k, Math.round(m * pace * 0.985)])) };
     await db.set(`${at}/tracks/${id}`, { at: now, json: JSON.stringify(track) });
   };
   const first = weekStart(addDays(today, -7 * 30));
@@ -53,6 +54,7 @@ export async function seed(db, now) {
     if (w % 5 !== 4) await addRun(addDays(wk, 3), '18:10:00', base * 1.15 + rnd() * 700, pace - 0.012 + rnd() * 0.012, w % 3 === 0 ? { name: 'Cruise intervals' } : {});
     if (w % 6 === 2) await addRun(addDays(wk, 4), '12:05:00', 4800, pace + 0.01, { name: 'Treadmill miles', indoor: true });
     if (w === 24) await addRun(addDays(wk, 5), '08:00:00', 10040, 0.302, { name: 'Harbor 10K' });
+    else if (w === 28) await addRun(addDays(wk, 5), '08:00:00', 21180, 0.334, { name: 'Lakeside Half' });
     else await addRun(addDays(wk, 5), '07:30:00', (6400 + w * 390) * cut, pace + 0.014, { name: 'Long run' });
   }
   for (const [m, runs] of Object.entries(months)) await db.set(`${at}/runs/${m}`, { at: now, runs });

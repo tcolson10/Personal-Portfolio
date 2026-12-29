@@ -1,5 +1,5 @@
 import { encrypt, decrypt } from './crypto.mjs';
-import { RUN_TYPES } from '../shared/analytics.mjs';
+import { RECORDS, RUN_TYPES } from '../shared/analytics.mjs';
 import { downsample } from '../shared/track.mjs';
 
 const API = 'https://www.strava.com/api/v3';
@@ -116,6 +116,8 @@ export async function api(ctx, owner, path) {
   return r.json();
 }
 
+/** Strava's own fastest 5K, 10K, half and marathon inside a run, in seconds. Only the full activity has them. */
+function bestsOf(a) { const out = {}; for (const e of a?.best_efforts || []) { const d = RECORDS.find(([, , m]) => Math.abs(e.distance - m) < 20); if (d && e.elapsed_time > 0) out[d[0]] = e.elapsed_time; } return out; }
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export function toRun(a) {
   const type = a?.sport_type || a?.type;
@@ -127,6 +129,7 @@ export function toRun(a) {
     // Indoor runs report zero climb. That is "not measured", not flat.
     climb: a.trainer ? null : n(a.total_elevation_gain), hr: hr ? n(a.average_heartrate) : null, maxHr: hr ? n(a.max_heartrate) : null,
     line: a.map?.summary_polyline || a.map?.polyline || null,
+    ...(Array.isArray(a.best_efforts) ? { best: bestsOf(a), bestAt: Date.now() } : {}),
   };
 }
 
@@ -135,6 +138,9 @@ export async function listRuns(db, owner) {
   const months = (await db.list(RUNS(owner))).filter((m) => m.at > Date.now() - WEEK);
   return months.flatMap((m) => Object.values(m.runs)).sort((a, b) => (a.start < b.start ? 1 : -1));
 }
+const DAY = 86400000; const same = (a, b) => a && a.distance === b.distance && a.moving === b.moving && a.start === b.start;
+/** Long enough to hold a record, and not read yet. */
+export const unread = (r) => r.distance >= RECORDS[0][2] && !r.best;
 /** Saves only while connected, inside the transaction, so work already in flight can't undo a disconnect. */
 const whileConnected = async (t, owner) => { const c = await t.get(CONN(owner)); if (!LIVE.includes(c?.status)) throw new ProviderError('not_connected'); return c; };
 
@@ -159,7 +165,8 @@ export async function syncStrava(ctx, owner) {
     }
     const months = {}; for (const r of runs.values()) (months[r.date.slice(0, 7)] ||= {})[r.id] = r;
     await ctx.db.tx(async (t) => {
-      const c = await whileConnected(t, owner); const old = await t.list(RUNS(owner)); const now = Date.now();
+      const c = await whileConnected(t, owner); const old = await t.list(RUNS(owner)); const now = Date.now(); const was = Object.assign({}, ...old.map((m) => m.runs));
+      for (const r of runs.values()) { const b = was[r.id]; if (b?.bestAt > now - 6 * DAY && same(b, r)) Object.assign(r, { best: b.best, bestAt: b.bestAt }); } // the list never has these
       for (const m of old) if (!months[m.id]) t.del(`${RUNS(owner)}/${m.id}`);
       for (const [id, set] of Object.entries(months)) t.set(`${RUNS(owner)}/${id}`, { at: now, runs: set });
       t.set(CONN(owner), { ...c, syncedAt: now, error: null, stale: c.touched >= began, lease: 0 });
@@ -171,6 +178,24 @@ export async function syncStrava(ctx, owner) {
     if (!known) throw e;
     return { error: e.code };
   }
+}
+
+/** Reads the fastest times out of a few runs at a time, likeliest records first. Copies older than four days are read again, because nothing may pass seven. */
+export async function readBests(ctx, owner, max = 20) {
+  const till = Date.now() + 25000; let error = null;
+  const likely = (r) => (r.best ? 3 + r.bestAt / 1e13 : r.distance > 21000 ? 0 : 1 + (r.moving || 0) / r.distance / 10);
+  const todo = (await listRuns(ctx.db, owner)).filter((r) => unread(r) || r.bestAt < Date.now() - 4 * DAY).sort((a, b) => likely(a) - likely(b)).slice(0, max);
+  try {
+    while (todo.length && !error && Date.now() < till) {
+      const got = await Promise.all(todo.splice(0, 5).map((r) => api(ctx, owner, `/activities/${r.id}`).then((a) => ({ r, best: bestsOf(a) }), (e) => { if (!(e instanceof ProviderError)) throw e; error = e.code; return null; })));
+      await ctx.db.tx(async (t) => {
+        await whileConnected(t, owner); const months = await t.list(RUNS(owner)); const changed = new Set();
+        for (const g of got) { const m = g && months.find((x) => x.id === g.r.date.slice(0, 7)); if (m && same(m.runs[g.r.id], g.r)) { Object.assign(m.runs[g.r.id], { best: g.best, bestAt: Date.now() }); changed.add(m); } }
+        for (const { id, ...m } of changed) t.set(`${RUNS(owner)}/${id}`, m);
+      });
+    }
+  } catch (e) { if (!(e instanceof ProviderError)) throw e; error = e.code; }
+  return { left: (await listRuns(ctx.db, owner)).filter(unread).length, error };
 }
 
 /** One run's points, fetched when it is opened and kept at most seven days. */
@@ -227,5 +252,6 @@ export async function purgeStrava(db, owner, status = 'disconnected') {
 export async function purgeExpired(db, owner) {
   const old = (x) => x.at < Date.now() - 6 * 86400000;
   for (const m of await db.list(RUNS(owner))) if (m.at < Date.now() - WEEK + 43200000) await db.del(`${RUNS(owner)}/${m.id}`);
+  await db.tx(async (t) => { for (const { id, ...m } of await t.list(RUNS(owner))) { const gone = Object.values(m.runs).filter((r) => r.bestAt < Date.now() - 6 * DAY); for (const r of gone) { delete r.best; delete r.bestAt; } if (gone.length) t.set(`${RUNS(owner)}/${id}`, m); } });
   for (const k of await db.list(TRACKS(owner))) if (old(k)) await db.del(`${TRACKS(owner)}/${k.id}`);
 }

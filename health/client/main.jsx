@@ -21,7 +21,7 @@ const here = () => window.location.pathname.replace(/^\/health/, '').replace(/\/
 const TITLES = { '/runs': 'Runs', '/body': 'Body', '/settings': 'Settings' };
 
 function App() {
-  const [data, setData] = useState(null); const [error, setError] = useState(''); const [path, setPath] = useState(here()); const [ui, setUiAll] = useState({}); const [note, setNote] = useState(null); const [syncing, setSyncing] = useState(false); const [party, setParty] = useState(null); const scroll = useRef({}); const main = useRef(null); const checked = useRef(0);
+  const [data, setData] = useState(null); const [error, setError] = useState(''); const [path, setPath] = useState(here()); const [ui, setUiAll] = useState({}); const [note, setNote] = useState(null); const [syncing, setSyncing] = useState(false); const [party, setParty] = useState(null); const scroll = useRef({}); const main = useRef(null); const checked = useRef(0); const reading = useRef(0);
   const [prefs, setPrefsAll] = useState(() => ({ units: 'imperial', motion: 'full', ...stored('prefs', {}) })); const osReduced = useMedia('(prefers-reduced-motion: reduce)'); const reduced = osReduced || prefs.motion === 'reduced';
   const setPrefs = useCallback((p) => setPrefsAll((x) => { const n = { ...x, ...p }; store('prefs', n); return n; }), []);
   const reload = useCallback(async () => { try { setData(await api('home')); setError(''); } catch (e) { setError(e.message); } }, []);
@@ -31,6 +31,8 @@ function App() {
   useEffect(() => { reload(); const back = () => setPath(here()); const wake = () => { if (!document.hidden) reload(); }; window.addEventListener('popstate', back); document.addEventListener('visibilitychange', wake); return () => { window.removeEventListener('popstate', back); document.removeEventListener('visibilitychange', wake); }; }, [reload]);
   // Opening the page is enough to bring in new runs. No button needed.
   useEffect(() => { const s = data?.strava; if (!s || !['connected', 'limited'].includes(s.status) || Date.now() - checked.current < 600000) return; if (s.stale || !s.syncedAt || Date.parse(data.now) - s.syncedAt > 1200000) { checked.current = Date.now(); sync(false); } }, [data, sync]);
+  // Fastest times come out of old runs a few at a time, so Strava's limits hold. It stops when it is told to and picks up later.
+  useEffect(() => { const s = data?.strava; if (!s?.unread || syncing || s.status === 'sandbox' || reading.current > Date.now()) return; reading.current = Date.now() + 900000; api('strava/bests', { method: 'POST' }).then((r) => { if (!r.error) reading.current = 0; return reload(); }).catch(() => {}); }, [data, syncing, reload]);
   useEffect(() => { window.scrollTo(0, /^\/runs\/./.test(path) ? 0 : scroll.current[path] || 0); document.title = TITLES[path] ? `${TITLES[path]}, Trev’s Health` : 'Trev’s Health'; }, [path]);
   useEffect(() => { document.documentElement.toggleAttribute('data-reduced', reduced); }, [reduced]);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);

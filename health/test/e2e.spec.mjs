@@ -15,6 +15,10 @@ test('home is one page: poster, roast, what I did, what I look like', async ({ p
   for (let i = 0; i < 10; i += 1) { await go.click(); if (told.has(await line.innerText())) await go.click(); told.add(await line.innerText()); }
   expect(told.size).toBe(11); await page.reload(); await expect(line).not.toBeEmpty(); expect(told.has(await line.innerText())).toBe(false); await expect(page.locator('.tag')).toHaveCount(3);
 });
+test('my numbers: totals, and each record opens its run', async ({ page }) => {
+  await expect(page.locator('.tiles .stat')).toHaveCount(4); await expect(page.locator('.bests li')).toHaveCount(4); await expect(page.locator('.bests a')).toHaveCount(3); await expect(page.locator('.bests li').last()).toContainText('Marathon');
+  await page.locator('.bests a').nth(2).click(); await expect(page.getByRole('heading', { name: 'Lakeside Half' })).toBeVisible();
+});
 test('the runner jumps for snacks', async ({ page }) => { const jump = page.getByRole('button', { name: 'Jump', exact: true }); await expect.poll(async () => { await jump.click(); return page.locator('.snacked').count(); }, { timeout: 14000, intervals: [350] }).toBe(1); });
 test('click the game, then the keys run, jump and punch', async ({ page }) => {
   await page.locator('.arcade').click({ position: { x: 200, y: 330 } }); await expect(page.locator('.arcade')).toBeFocused(); const top = await page.evaluate(() => window.scrollY); await page.keyboard.down('ArrowRight');

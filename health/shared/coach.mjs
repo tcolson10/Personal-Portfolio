@@ -1,4 +1,4 @@
-// Coach. Big, broad, thick mustache, aviators, whistle, no patience. Shown from the chest up in the dialog box.
+// Coach. Big, broad, bald and shiny, thick mustache, aviators, whistle, no patience. Shown from the chest up in the dialog box.
 import { Pixels } from './pixels.mjs';
 
 export const CW = 72; export const CH = 72;
@@ -11,7 +11,7 @@ export function drawCoach({ pose = 'rest', mouth = 0, frame = 0, glint = -1 } = 
   p.rect(x - 12, 45 + b, 25, 11, SHADE); p.rect(x - 4, 47 + b, 14, 7, SKIN); p.edge(EDGE);
   p.line(x - 11, 51 + b, x - 1, 59 + b, 4, SUIT2); p.line(x + 11, 51 + b, x + 1, 59 + b, 4, SUIT2); p.rect(x, 60 + b, 1, 14, EDGE); p.line(x - 6, 55 + b, x + 4, 65 + b, 1, '#ffcf3f'); p.line(x + 8, 55 + b, x + 4, 65 + b, 1, '#ffcf3f'); p.rect(x + 2, 65 + b, 6, 4, GREY); p.rect(x + 7, 65 + b, 3, 2, GREY); p.dot(x + 4, 67 + b, EDGE);
   // Head: mostly jaw.
-  const h = new Pixels(CW, CH); h.rect(x - 14, y + 5, 29, 25, SKIN); h.rect(x - 5, y + 9, 14, 2, LIGHT); h.oval(x, y + 31, 15, 10, SKIN); h.rect(x - 15, y + 26, 31, 8, SKIN); h.rect(x - 17, y + 17, 4, 7, SHADE); h.rect(x + 14, y + 17, 3, 7, SKIN); h.rect(x - 14, y + 8, 3, 26, SHADE); h.rect(x + 8, y + 24, 6, 2, LIGHT); h.rect(x - 2, y + 39, 8, 1, LIGHT);
+  const h = new Pixels(CW, CH); const skull = (cx, c) => { h.oval(cx, y + 14, 15.5, 15.5, c); h.oval(cx, y + 28, 14.5, 12.5, c); }; skull(x, SHADE); { const lit = new Pixels(CW, CH); lit.oval(x + 3, y + 14, 14.5, 15.5, SKIN); lit.oval(x + 3, y + 28, 13.5, 12.5, SKIN); for (let i = 0; i < h.d.length; i += 1) if (h.d[i] && lit.d[i]) h.d[i] = lit.d[i]; } h.rect(x - 17, y + 17, 4, 7, SHADE); h.rect(x + 14, y + 17, 3, 7, SKIN); h.rect(x + 8, y + 24, 6, 2, LIGHT); h.rect(x - 2, y + 39, 8, 1, LIGHT);
   // Mouth
   if (mouth === 0) h.rect(x - 3, y + 34, 10, 1, EDGE); else { const m = mouth === 1 ? 3 : 5; h.rect(x - 4, y + 33, 12, m, EDGE); h.rect(x - 3, y + 33, 10, 1, '#ffffff'); if (mouth === 2) h.rect(x - 1, y + 36, 6, 2, '#c43c3c'); } h.rect(x - 2, y + 36 + mouth, 8, 1, SHADE);
   // The mustache does most of the talking.
@@ -21,9 +21,9 @@ export function drawCoach({ pose = 'rest', mouth = 0, frame = 0, glint = -1 } = 
   const low = pose === 'peek' ? 5 : 0;
   if (low) { for (const e of [-9, 6]) { h.rect(x + e, y + 15, 7, 4, '#ffffff'); h.rect(x + e, y + 14, 7, 1, EDGE); h.rect(x + e + 3, y + 15, 3, 3, EDGE); } h.line(x - 11, y + 10, x - 3, y + 13, 2, GREY); h.line(x + 14, y + 10, x + 6, y + 13, 2, GREY); }
   const g = y + 15 + low; for (const e of [-11, 4]) { h.rect(x + e, g, 11, 6, '#2a2147'); h.rect(x + e + 1, g + 6, 9, 2, '#2a2147'); h.rect(x + e + 1, g + 1, 3, 1, '#6f62a8'); if (glint >= 0 && glint < 14) for (let j = 0; j < 7; j += 1) { const q = glint - 2 - Math.floor(j / 2); if (q >= 0 && q < 10) { h.dot(x + e + q, g + j, '#ffffff'); h.dot(x + e + q + 1, g + j, '#ffffff'); } } } h.rect(x - 14, g, 31, 1, '#ffcf3f'); h.rect(x, g + 1, 4, 1, '#ffcf3f');
-  // Short hair with a sharp line
-  h.rect(x - 10, y - 5, 21, 2, HAIR); h.rect(x - 13, y - 3, 27, 2, HAIR); h.rect(x - 15, y - 1, 31, 7, HAIR); h.rect(x - 15, y + 5, 6, 3, HAIR); h.rect(x - 15, y + 8, 3, 9, HAIR); h.rect(x + 12, y + 5, 4, 2, HAIR);
-  for (let j = -4; j < 6; j += 1) for (let i = -13; i < 14; i += 1) if ((i * 5 + j * 3) % 7 === 0 && Math.abs(i) < 14 + Math.min(0, j)) h.dot(x + i, y + j, HAIR2);
+  // Not a hair on it, and polished.
+  h.rect(x - 7, y + 9, 14, 1, SHADE); h.oval(x + 5, y + 3, 6, 3, LIGHT); h.oval(x + 6, y + 2, 3.4, 1.2, '#ffe9d2'); h.rect(x + 5, y + 2, 3, 1, '#ffffff'); h.dot(x + 12, y + 6, '#ffe9d2');
+  if (glint >= 0 && glint < 14) { const s = glint < 4 ? glint : glint < 10 ? 4 : 13 - glint; const [gx, gy] = [x + 6, y + 2]; h.rect(gx - s, gy, s * 2 + 1, 1, '#ffffff'); h.rect(gx, gy - Math.min(3, s), 1, Math.min(3, s) * 2 + 1, '#ffffff'); }
   h.rect(x - 9, y + 12, 8, 2, HAIR); h.rect(x + 5, y + 12, 8, 2, HAIR); // brows
   h.edge(EDGE); p.stamp(h, 0, 0);
   const hand = new Pixels(CW, CH); const sleeve = (x0, y0, x1, y1) => { hand.line(x0, y0, x1, y1, 11, SUIT); hand.line(x0, y0, x1, y1, 2, '#ffffff'); };

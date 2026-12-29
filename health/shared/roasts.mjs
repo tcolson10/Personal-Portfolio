@@ -144,6 +144,13 @@ export const HECKLES = {
   punch: ['Finally passed somebody. All it took was a crime.', 'That’s the fastest any part of you has moved all year.', 'Five-star punch. Two-star runner.', 'I saw nothing. I’m wearing sunglasses.', 'If you can’t beat them, beat them. Smart.', 'Great. Now you’ve got a reason to run.'],
   snack: ['You jumped for that. Write down whatever you were feeling.', 'He refuels! The tank was full, but he refuels!', 'Caught it with your mouth. That’s years of training.', 'That’s mile three’s problem now.'],
   finish: ['You finished! It’s a cartoon, but still.', 'They’re cheering for you. I checked behind you twice.', 'Confetti! Somebody has to sweep that up, you know.', 'Finish line! Keep going. The crowd likes you better from a distance.'],
+  alien: ['You punched an alien. That’s not a personal best. That’s a war.', 'He said hi! He said HI!', 'Good luck up there. I’m not paying for the ride home.'],
+  back: ['They kept you a whole minute and gave you back. Even aliens have a return policy.', 'You went to space and your pace didn’t change.'],
+  bigfoot: ['You hit Bigfoot. He’s not mad. He’s memorizing your face.', 'He’s got a long memory and size thirty feet. Run.', 'That was Bigfoot. Do you want me to call anybody?'],
+  coach: ['That was me. You hit ME.', 'Oh, you want one-on-one coaching?', 'I’m putting down my whistle.'],
+  beaten: ['Best core work you’ve done all year. Mostly mine.', 'You’ve got two black eyes. Now everybody will think you do a sport.', 'I went easy. I had a sandwich in the other hand.'],
+  fat: ['That’s four snacks. You’re not carb-loading. You’re moving in.', 'The road just asked how much you weigh.', 'You’re about to need your own zip code.'],
+  eaten: ['He ate you. First time anybody’s called you lean.', 'Well, he’s had worse. He told me. He’s had way worse.', 'I’d say you gave an arm and a leg, but he only took the arms.'],
   passed: ['You just got passed in a game you made.', 'Passed! You programmed that person!'],
 };
 export function heckle(kind, last = '', random = Math.random) { const pool = HECKLES[kind].filter((t) => t !== last); return pool[Math.floor(random() * pool.length)]; }

@@ -49,8 +49,11 @@ const SLOW = 0.72; export const PLACE_LENGTH = SPAN / SLOW; const wrap = (v, n) 
 function stretches(p, x, speed, fn) { const mid = p.w / 2; const at = x + mid / SLOW; let k = Math.floor(at / PLACE_LENGTH) - 1; for (let n = 0; n < 4; n += 1, k += 1) { const from = mid + (k * PLACE_LENGTH - at) * speed; const to = from + PLACE_LENGTH * speed; if (to > 0 && from < p.w) fn(wrap(k, PLACES.length), Math.round(from), Math.round(to), from); } }
 function strip(p, art, offset, y, from, to) { const q = new Pixels(Math.min(p.w, to) - Math.max(0, from), art.h); q.tile(art, offset + Math.max(0, from), 0); p.stamp(q, Math.max(0, from), y); }
 
-/** Where the finish line is on a screen `w` wide, or null when there isn't one near. */
-export function finishAt(w, x) { const at = x + w / 2 / SLOW; const k0 = Math.floor(at / PLACE_LENGTH); for (let k = k0 - 1; k <= k0 + 1; k += 1) if (PLACES[wrap(k, PLACES.length)].finish) { const f = w / 2 + (k + 0.5) * PLACE_LENGTH - at; if (f > -150 && f < w + 90) return Math.round(f); } return null; }
+/** Finds the middle of the nearest place that `fits`, on a screen `w` wide. Null when there isn't one near. */
+function middleOf(w, x, fits) { const at = x + w / 2 / SLOW; const k0 = Math.floor(at / PLACE_LENGTH); for (let k = k0 - 1; k <= k0 + 1; k += 1) { const place = PLACES[wrap(k, PLACES.length)]; if (fits(place)) { const f = w / 2 + (k + 0.5) * PLACE_LENGTH - at; if (f > -150 && f < w + 90) return { at: Math.round(f), place }; } } return null; }
+export const finishAt = (w, x) => middleOf(w, x, (v) => v.finish)?.at ?? null;
+/** Whoever steps out onto the road around here. */
+export const guestAt = (w, x) => middleOf(w, x, (v) => v.guest);
 /** The arch over the road and the checkered line across it. */
 function finishLine(p, x, ground) {
   for (let j = 1; j < 21; j += 1) for (let i = 0; i < 12; i += 1) p.dot(x - 6 + i - Math.floor(j / 3), ground + j, (Math.floor(i / 3) + Math.floor(j / 3)) % 2 ? '#ffffff' : EDGE);
@@ -73,14 +76,15 @@ export function drawWorld(p, world, x, time) {
   return ground + 9;
 }
 /** A name on a dark tag, its pointer at x, y. */
-export function drawName(p, name, x, y) { const w = wordWidth(name) + 6; const l = Math.round(x - w / 2); p.rect(l + 1, y - 11, w - 2, 9, EDGE); p.rect(l, y - 10, w, 7, EDGE); p.rect(x - 1, y - 2, 3, 1, EDGE); p.dot(x, y - 1, EDGE); write(p, name, l + 3, y - 9, '#ffcf3f'); }
+export function drawName(p, name, x, y) { const w = wordWidth(name) + 6; let l = Math.round(x - w / 2); if (x >= 0 && x <= p.w) l = Math.max(0, Math.min(p.w - w, l)); p.rect(l + 1, y - 11, w - 2, 9, EDGE); p.rect(l, y - 10, w, 7, EDGE); p.rect(x - 1, y - 2, 3, 1, EDGE); p.dot(x, y - 1, EDGE); write(p, name, l + 3, y - 9, '#ffcf3f'); }
 /** Drawn last, over him. */
 export function drawVerge(p, world, x) { stretches(p, x, 1.35, (k, from, to) => strip(p, world.roads[PLACES[k].edge].verge, x * 1.35, p.h - 20, from, to)); }
 
 // ---- The level map -------------------------------------------------------
-/** Height of the trail, 0 to 1, by share of the marathon. Bumps on the way, the wall near mile 20, then the top. */
-export const climb = (t) => 0.1 + 0.62 * t ** 1.25 + 0.05 * Math.sin(t * 17) * (1 - t) + 0.22 * (1 / (1 + Math.exp(-(t - 0.77) * 26)));
-export function mapPoint(w, h, t) { return [Math.round(26 + (w - 52) * t), Math.round(h - 8 - (h - 76) * climb(t))]; }
+/** Height of the road, 0 to 1, by share of the marathon. */
+export const climb = (t) => 0.1 + 0.9 * t;
+/** The road rises a little toward the finish. The space under it is for labels. */
+export function mapPoint(w, h, t) { return [Math.round(26 + (w - 52) * t), Math.round(h - 24 - 10 * climb(t))]; }
 /** `done` is the longest recent run as a share of the race. Land past it is still in the dark. */
 export function drawMap(w, h, P, done, time = 0) {
   const p = new Pixels(w, h); for (let i = 0; i < 4; i += 1) { const y = Math.round((h * i) / 4); p.rect(0, y, w, h, P.sky[i]); if (i) for (let j = 0; j < 4; j += 1) for (let k = 0; k < w; k += 1) if (j < 2 ? (k + j) % 2 === 0 : (k + (j % 2) * 2) % 4 === 0) p.dot(k, y + j, P.sky[i - 1]); }
@@ -97,7 +101,7 @@ export function drawMiniCoach(frame = 0) {
   const p = new Pixels(MW, MH); const f = ((frame % 12) + 12) % 12; const loud = f < 8; const b = loud && f % 4 < 2 ? 1 : 0; const y = 2 + b; const part = (line, fn) => { const q = new Pixels(MW, MH); fn(q); p.stamp(q.edge(line), 0, 0); };
   part(EDGE, (q) => { for (const x of [8, 14]) { q.rect(x, 33, 5, 8, '#33285c'); q.rect(x, 33, 2, 8, '#241b45'); q.rect(x, 41, 7, 2, '#ffffff'); q.rect(x, 40, 5, 1, '#d5cbd2'); } });
   part(EDGE, (q) => { q.rect(4, 20 + b, 18, 9, '#25a07f'); q.rect(6, 20 + b, 14, 14 - b, '#25a07f'); q.rect(4, 20 + b, 3, 9, '#17705a'); q.rect(6, 29, 2, 5, '#17705a'); q.rect(9, 20 + b, 1, 13, '#ffffff'); q.rect(15, 22 + b, 1, 11, '#17705a'); q.rect(6, 33, 14, 1, '#17705a'); q.dot(16, 25 + b, '#ffcf3f'); q.rect(16, 26 + b, 2, 1, '#d5cbd2'); });
-  part(EDGE, (q) => { q.rect(8, y + 4, 12, 14, '#8f5638'); q.rect(8, y + 6, 3, 12, '#6b3c29'); q.rect(20, y + 11, 1, 3, '#ad7049'); q.rect(7, y + 1, 13, 5, '#241a20'); q.rect(9, y, 10, 1, '#241a20'); q.rect(7, y + 6, 2, 4, '#241a20'); for (let i = 9; i < 19; i += 3) q.dot(i, y + 2 + (i % 2), '#41313a'); q.rect(13, y + 9, 7, 3, '#2a2147'); q.rect(9, y + 9, 5, 1, '#ffcf3f'); q.dot(14, y + 10, '#6f62a8'); q.rect(13, y + 14, 8, 2, '#241a20'); q.rect(12, y + 15, 2, 2, '#241a20'); if (loud) q.rect(16, y + 16, 4, 1, '#ffffff'); });
+  part(EDGE, (q) => { q.oval(14, y + 9, 6.6, 6.4, '#6b3c29'); q.oval(14, y + 13, 6, 5, '#6b3c29'); q.oval(15, y + 9, 5.6, 6.4, '#8f5638'); q.oval(15, y + 13, 5, 5, '#8f5638'); q.rect(20, y + 11, 1, 3, '#ad7049'); q.rect(14, y + 4, 4, 2, '#ad7049'); q.rect(15, y + 4, 2, 1, '#ffffff'); q.rect(13, y + 9, 7, 3, '#2a2147'); q.rect(9, y + 9, 5, 1, '#ffcf3f'); q.dot(14, y + 10, '#6f62a8'); q.rect(13, y + 14, 8, 2, '#241a20'); q.rect(12, y + 15, 2, 2, '#241a20'); if (loud) q.rect(16, y + 16, 4, 1, '#ffffff'); });
   part(EDGE, (q) => { q.limb(10, 24 + b, 14, 29 + b, 3, 2.5, '#25a07f', '#17705a'); q.limb(14, 29 + b, 20, 21 + b, 2.5, 1.9, '#25a07f', '#17705a'); q.oval(21, 19 + b, 1.7, 1.7, '#8f5638'); for (let i = 0; i < 6; i += 1) { const h = 2 + Math.floor(i * 1.3); q.rect(21 + i, 15 + b - Math.floor(h / 2), 1, h, i > 4 ? '#fff0a8' : '#ffcf3f'); } });
   if (loud) for (const [r, n] of [[4, 0], [6, 1]]) if (f % 4 > n) for (const k of [-0.7, 0, 0.7]) p.dot(27 + Math.cos(k) * r, 15 + b + Math.sin(k) * r, '#ffffff');
   return p;

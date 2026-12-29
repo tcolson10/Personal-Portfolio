@@ -19,7 +19,7 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | --- | --- |
 | `server/app.mjs` | Every route, in one place |
 | `server/db.mjs` | Small document store: Firestore in production, memory in the sandbox and tests |
-| `server/strava.mjs` | Sign-in, token refresh, sync, webhook, deletion |
+| `server/strava.mjs` | Sign-in, token refresh, sync, fastest times (read a few runs at a time, within Strava's limits), webhook, deletion |
 | `server/body.mjs`, `shared/phone.mjs` | The phone upload and how it is read |
 | `shared/roasts.mjs` | Coach's own lines |
 | `server/roast.mjs` | Coach's lines written by Claude (optional) |
@@ -27,6 +27,7 @@ yarn health:e2e       # browser tests: phone, tablet, desktop, Safari engine
 | `shared/{trev,coach,world}.mjs` | The runner and the friends he passes, Coach, and the road and map |
 | `shared/{places,wilds}.mjs`, `shared/paintbox.mjs` | The places along the road, what lives in each, and the brushes they share |
 | `shared/game.mjs` | The game: speed, jumping, snacks, punching, the finish line |
+| `shared/scenes.mjs` | What aliens, Bigfoot and Coach do to him if he punches them |
 | `client/{Sprite,World,Coach,LevelMap}.jsx` | How they move and what they react to |
 
 ## Settings

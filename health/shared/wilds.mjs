@@ -48,7 +48,7 @@ export const aspens = { sign: 'FOXES', edge: 'grass', build(p, c) {
   for (const [k, i] of [[210, 0], [330, 1.7], [350, 3]]) p.art(RABBIT, x + k, y + G - 1 - Math.max(0, Math.sin(time * 4 + i)) * 4, { b: c('#a58a78'), w: c('#ffffff'), e: EDGE }); for (let i = 0; i < 20; i += 1) { const k = loop(time * (0.08 + (i % 4) * 0.02) + i * 0.17, 1); p.rect(x + ((i * 59) % SPAN) + Math.sin(k * 14 + i) * 7, y + 14 + k * (G - 8), 2, 1, c(i % 2 ? '#ffcf4a' : '#e0a030')); }
 } };
 
-export const ridge = { sign: 'AWOO', edge: 'grass', build(p, c) {
+export const ridge = { sign: 'AWOO', edge: 'grass', guest: 'bigfoot', build(p, c) {
   backwoods(p, c, 191, 30, 16); field(p, c, '#5f9a5a', '#43804e', '#326a48', 191); for (const [at, w, h] of [[120, 130, 40], [322, 70, 20]]) { for (let i = 0; i < w; i += 1) { const k = i / w; const y = Math.round(h * Math.min(1, k * 1.5) - (k > 0.93 ? (k - 0.93) * h * 6 : 0) + Math.sin(i * 0.4)); p.rect(at + i, G + 5 - y, 1, y, c(k > 0.7 ? '#565270' : '#77738f')); p.rect(at + i, G + 5 - y, 1, 2, c('#a29eb8')); for (let j = 6; j < y; j += 8) p.rect(at + i, G + 5 - y + j + ((i * 3) % 4), 1, 1, c('#4c4966')); } }
   for (const [x, h] of [[22, 50], [50, 38], [98, 44], [282, 52], [306, 38], [412, 46], [438, 54]]) pine(p, x, G + 7, h, c); boulder(p, 262, G + 8, 20, 9, c);
 }, live(p, x, y, time, c) {
@@ -70,7 +70,7 @@ export const rails = { sign: 'TRAIN', edge: 'grass', build(p, c) {
 } };
 
 /** They come for the marshmallows. */
-export const visitors = { sign: '???', edge: 'grass', build(p, c) {
+export const visitors = { sign: '???', edge: 'grass', guest: 'alien', build(p, c) {
   backwoods(p, c, 231, 28, 16); field(p, c, '#6fae7a', '#458a68', '#357358', 231); for (const [x, h] of [[26, 48], [54, 38], [346, 44], [378, 52], [452, 46]]) pine(p, x, G + 5, h, c); log(p, 296, G + 9, 26, c); log(p, 206, G + 9, 22, c);
 }, live(p, x, y, time, c, night) {
   put(p, x + 124, y + G + 7, 84, 40, c(EDGE), (q) => { q.oval(42, 11, 15, 10, '#9fe6ea'); q.oval(37, 6, 4, 2, '#ffffff'); q.oval(42, 19, 40, 7, '#a79db8'); q.oval(42, 23, 30, 5, '#6f62a8'); for (let i = 0; i < 7; i += 1) q.rect(9 + i * 10, 18, 3, 2, (Math.floor(time * 2) + i) % 3 ? '#ffcf3f' : '#ff7bac'); q.line(20, 26, 13, 39, 2, '#77708a'); q.line(64, 26, 71, 39, 2, '#77708a'); for (let j = 0; j < 13; j += 1) q.rect(36 - j * 0.4, 27 + j, 12 + j * 0.8, 1, j % 3 ? '#fff0a8' : '#d9c67a'); });

@@ -37,7 +37,7 @@ const homes = { sign: 'SLOW', edge: 'walk', build(p, c, night) {
   put(p, 270, G + 7, 7, 11, c(EDGE), (q) => { q.rect(3, 4, 1, 7, c('#a5784f')); q.rect(0, 0, 7, 5, c('#5b6fc4')); q.rect(6, 0, 1, 3, c('#e8413c')); }); for (const x of [108, 238, 444]) lamp(p, x, TALL - 3, c, night);
 }, live(p, x, y, time, c, night) { const at = 100 + ((time * 22) % 260); p.art(DOG[Math.floor(time * 9) % 2], x + at, y + TALL - 10, { b: c('#c98a4b'), w: c('#fff1dc'), e: c(EDGE), n: c(EDGE) }); for (let i = 0; i < 4; i += 1) { const k = (time * 0.4 + i / 4) % 1; p.oval(x + 80 + Math.sin(k * 5 + i) * 2 + k * 5, y + G - 38 - k * 16, 1 + k * 2, 1 + k * 2, night ? '#4a4a86' : '#f3dfe6'); } } };
 
-const wild = { sign: 'BEARS', edge: 'grass', build(p, c) {
+const wild = { sign: 'BEARS', edge: 'grass', guest: 'bigfoot', build(p, c) {
   const rnd = noise(91); for (let x = 8; x < SPAN; x += 13) pine(p, x, G + 1, 30 + rnd() * 16, c, true); field(p, c, '#6fae5a', '#4a8a4c', '#38734a', 21);
   for (const [x, h] of [[24, 44], [52, 34], [118, 50], [146, 38], [212, 46], [286, 52], [308, 36], [372, 48], [430, 40], [456, 50]]) pine(p, x, G + 5, h, c);
   for (const x of [84, 250, 346]) put(p, x, G + 8, 18, 7, c('#3a2438'), (q) => { q.rect(1, 1, 16, 5, c('#8a5a3c')); q.rect(1, 1, 16, 1, c('#a9764e')); q.oval(16, 3, 1, 2, c('#e0b787')); });
@@ -49,7 +49,7 @@ const wild = { sign: 'BEARS', edge: 'grass', build(p, c) {
   const step = time * 5; const at = 420 - ((time * 10) % 100); put(p, x + at, y + G + 3, 20, 26, c('#1a1024'), (q) => { const b = c('#5a3b2c'); const s = Math.sin(step) * 4; q.oval(9, 4, 3, 4, b); q.line(9, 9, 10, 16, 8, b); q.line(9, 17, 9 + s, 24, 4, b); q.line(10, 17, 10 - s, 24, 4, b); q.line(8, 9, 8 - s, 17, 3, b); q.dot(7, 4, '#ffe9a0'); });
 } };
 
-const canyon = { sign: 'HOT', edge: 'sand', build(p, c) {
+const canyon = { sign: 'HOT', edge: 'sand', guest: 'coach', build(p, c) {
   const R = ['#d9633f', '#b84a38', '#f08a58', '#8f3636']; const slab = (x, w, h, top) => { for (let i = 0; i < w; i += 1) { const e = Math.min(i, w - 1 - i); const y = G + 2 - Math.min(h, h - Math.max(0, top - e) * 1.6); p.rect(x + i, y, 1, G + 3 - y, c(i > w * 0.62 ? R[1] : R[0])); for (let j = y + 4; j < G; j += 7) p.rect(x + i, j + (i % 9 > 5 ? 1 : 0), 1, 2, c(i > w * 0.62 ? R[3] : R[2])); p.rect(x + i, y, 1, 1, c(R[2])); } };
   slab(0, 90, 24, 12); slab(70, 84, 48, 6); slab(196, 40, 36, 3); slab(330, 110, 54, 8); slab(420, 60, 26, 10);
   put(p, 278, G + 2, 62, 46, c('#6b2a33'), (q) => { for (let a = 0; a <= 180; a += 2) { const t = (a * Math.PI) / 180; const [ax, ay] = [30 + Math.cos(t) * 21, 28 - Math.sin(t) * 21]; q.rect(ax - 4, ay - 3, 9, 8, c(a < 80 ? R[1] : R[0])); } for (let j = 26; j < 46; j += 1) { q.rect(4 - (j - 26) * 0.1, j, 10 + (j - 26) * 0.2, 1, c(j % 6 === 0 ? R[2] : R[0])); q.rect(47, j, 10 + (j - 26) * 0.2, 1, c(j % 6 === 0 ? R[0] : R[1])); } });
@@ -58,7 +58,7 @@ const canyon = { sign: 'HOT', edge: 'sand', build(p, c) {
 }, live(p, x, y, time, c) { const ink = { b: c('#c9a07a'), w: c('#fff1dc'), h: c('#8a6a55'), k: c('#5a4048'), e: c(EDGE), n: c('#5a4048') }; [[206, -34], [100, -45], [372, 2], [402, 0]].forEach(([at, d], i) => p.art(RAM, x + at, y + G - 9 + d + (Math.sin(time * 1.5 + i * 2) > 0.8 ? -1 : 0), ink)); const k = (time * 0.12) % 1; const tx = x + 40 + k * 380; const roll = Math.floor(time * 8) % 2; p.oval(tx, y + TALL - 6 - Math.abs(Math.sin(time * 4)) * 5, 4, 4, c('#b08a5a')); for (let i = -2; i < 3; i += 2) p.dot(tx + i + roll, y + TALL - 6 - Math.abs(Math.sin(time * 4)) * 5 + i, c('#7a5a3f')); } };
 
 const SHOPS = [['TACOS', '#e8413c'], ['DONUTS', '#ff7bac'], ['GYM', '#3f8fc4'], ['PIZZA', '#37a565'], ['NAPS', '#7b5ac4']];
-const town = { sign: 'NO CARS', edge: 'walk', build(p, c, night) {
+const town = { sign: 'NO CARS', edge: 'walk', guest: 'coach', build(p, c, night) {
   const rnd = noise(63); const lit = (k) => (night ? (k > 0.45 ? '#ffd76a' : '#26244e') : c(k > 0.5 ? '#bfe3ee' : '#8fb9d4')); const tower = (x, w, h, wall, side) => { p.rect(x, G - h, w, h + 8, c(wall)); p.rect(x + w - 4, G - h, 4, h + 8, c(side)); p.rect(x, G - h, w, 1, c('#fff1dc')); for (let j = G - h + 4; j < G - 24; j += 6) for (let i = 3; i < w - 6; i += 5) p.rect(x + i, j, 3, 3, lit(rnd())); };
   for (let x = 6, i = 0; x < SPAN - 26; i += 1) { const w = 26 + Math.floor(rnd() * 14); tower(x, Math.min(w, SPAN - 8 - x), 44 + Math.floor(rnd() * 34), ['#7d6aa8', '#6a5c96', '#8d74a8'][i % 3], '#54477e'); x += w + Math.floor(rnd() * 5); }
   [[52, 0], [136, 1], [226, 2], [318, 3], [410, 4]].forEach(([x, k]) => put(p, x, G + 8, 66, 32, c('#33203f'), (q) => { const [name, hue] = SHOPS[k]; q.rect(0, 0, 66, 32, c(['#d9a07a', '#e9d5b8', '#a8b8cf', '#c98f7a', '#c9bfe0'][k])); q.rect(0, 0, 66, 2, c('#fff1dc')); q.rect(8, 3, 50, 8, night ? '#1c1230' : c('#33203f')); q.word(name, 33 - Math.floor(wordWidth(name) / 2), 5, night ? hue : '#fff6ea'); for (let i = 4; i < 62; i += 1) q.rect(i, 13, 1, 5 + (i % 8 < 4 ? 1 : 0), i % 8 < 4 ? c(hue) : c('#fff6ea')); q.rect(6, 19, 22, 9, night ? '#ffd76a' : c('#bfe3ee')); q.rect(40, 19, 9, 13, c(hue)); q.rect(42, 21, 5, 6, night ? '#ffd76a' : c('#bfe3ee')); q.rect(8, 24, 6, 4, c('#8a5a3c')); q.rect(18, 23, 7, 5, c('#b5764e')); })); p.rect(0, G + 4, SPAN, 4, c('#a79db8')); walk(p, c);
@@ -78,7 +78,7 @@ const lake = { sign: 'NO SWIM', edge: 'grass', build(p, c) {
   const k = (time * 0.35) % 1; if (k < 0.3) { const a = (k / 0.3) * Math.PI; p.rect(x + 390 - Math.cos(a) * 9, y + G - 5 - Math.sin(a) * 13, 5, 3, c('#ff9a5a')); }
 } };
 
-const odd = { sign: '???', edge: 'grass', build(p, c) {
+const odd = { sign: '???', edge: 'grass', guest: 'alien', build(p, c) {
   for (const x of [40, 150, 170, 442]) pine(p, x, G + 1, 34, c, true); field(p, c, '#8fd0a0', '#4f9f86', '#3b8378', 57);
   for (const [x, r] of [[110, 7], [214, 5], [404, 6]]) put(p, x, G + 7, r * 3, r * 3, c('#3a1a55'), (q) => { q.rect(r * 1.5 - 2, r, 4, r * 2, c('#f3dfe6')); q.oval(r * 1.5, r, r * 1.3, r * 0.8, c('#b05ac4')); q.oval(r, r - 1, 1, 1, c('#ffe0f5')); q.oval(r * 2, r - 2, 1, 1, c('#ffe0f5')); });
 }, live(p, x, y, time, c) {
@@ -102,8 +102,8 @@ const race = { sign: 'RACE DAY', edge: 'walk', finish: true, build(p, c, night) 
   for (let i = 0; i < 30; i += 1) { const k = (time * (0.16 + (i % 5) * 0.03) + i * 0.137) % 1; p.rect(x + ((i * 47) % SPAN) + Math.sin(time * 2 + i) * 4, y + k * (TALL - 4), 1 + (i % 2), 2, PEOPLE[i % 7]); }
 } };
 
-/** The whole road, in order. Mostly woods, with something odd now and then. Race day comes round twice, each with a finish line. */
-export const PLACES = [farm, wild, river, homes, aspens, odd, camp, race, canyon, ridge, lake, rails, visitors, town, race];
+/** The whole road, in order, start to finish. Mostly woods, with something odd now and then, and one finish line at the end. */
+export const PLACES = [farm, homes, wild, river, aspens, odd, camp, canyon, ridge, lake, rails, visitors, town, race];
 /** Paints every place once, then hides each border behind a clump of trees that belongs to both sides. */
 export function buildPlaces(P) {
   const c = (v) => dim(v, P.tint); const night = Boolean(P.tint); const strips = PLACES.map((place) => { const p = new Pixels(SPAN, TALL); place.build(p, c, night); return p; });

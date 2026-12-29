@@ -22,8 +22,8 @@ export function Coach({ event, onHit }) {
   useTicker(box, (dt) => { said.current += dt * SPEED; const n = Math.min(line.text.length, Math.floor(said.current)); if (n !== shown) setShown(n); if (n === line.text.length && !line.game) onHit(); }, talking);
   const next = () => { if (talking) { said.current = line.text.length; setShown(line.text.length); if (!line.game) onHit(); return; } turn.current += 1; const text = turn.current % 3 && batch.current.length ? batch.current.shift() : local(); said.current = 0; setShown(0); setLine((l) => ({ text, n: l.n + 1 })); if (reduced) onHit(); };
   useEffect(() => { refill(); }, [line, refill]);
-  // He watches the game too. He never talks over himself, and he leaves a gap between remarks.
-  useEffect(() => { if (!event || talking || Date.now() - heckled.current < 7000) return; heckled.current = Date.now(); said.current = 0; setShown(0); setLine((l) => ({ text: heckle(event.kind, l.text), n: l.n + 1, game: true })); }, [event]); // eslint-disable-line
+  // He watches the game too. He leaves a gap between remarks and never talks over himself, unless it’s an emergency.
+  useEffect(() => { if (!event || (!['alien', 'bigfoot', 'coach', 'eaten', 'beaten'].includes(event.kind) && (talking || Date.now() - heckled.current < 7000))) return; heckled.current = Date.now(); said.current = 0; setShown(0); setLine((l) => ({ text: heckle(event.kind, l.text), n: l.n + 1, game: true })); }, [event]); // eslint-disable-line
   const pose = POSES[line.n % POSES.length]; const now = line.text[shown] || '';
   // His mouth follows the letters: open wide on vowels, shut at the stops.
   const mouth = !talking || /[.,?”]/.test(now) ? 0 : /[aeiou]/i.test(now) ? 2 : 1;

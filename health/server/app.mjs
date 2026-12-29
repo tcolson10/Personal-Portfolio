@@ -88,7 +88,8 @@ async function route(ctx, req, url, p, getDb) {
     // Deletion comes first, so no provider problem or timeout can postpone it.
     await strava.purgeExpired(ctx.db, ctx.owner);
     for (const c of ['health_sessions', 'health_states', 'health_limits']) for (const x of await ctx.db.list(c)) if (x.exp < Date.now()) await ctx.db.del(`${c}/${x.id}`);
-    return json({ ok: true, ...await strava.syncStrava(ctx, ctx.owner) });
+    const synced = await strava.syncStrava(ctx, ctx.owner); if (synced.done) await strava.readBests(ctx, ctx.owner, 60);
+    return json({ ok: true, ...synced });
   }
   if (is('POST', 'ingest')) { if (config.sandbox) throw new HttpError(404, 'Not found.'); ctx.db = await getDb(); return json(await ingest(ctx, req)); }
 
@@ -132,6 +133,8 @@ async function route(ctx, req, url, p, getDb) {
   if (is('POST', 'phone')) return json(await createKey(ctx, owner), 201);
   if (is('DELETE', 'phone')) { await removeKey(ctx, owner); return json({ ok: true }); }
   if (is('POST', 'strava', 'sync')) { await rateLimit(ctx.db, 'sync', 2, 60); return json(await strava.syncStrava(ctx, owner)); }
+  // Four goes of twenty leaves some of Strava's hundred reads per 15 minutes for everything else.
+  if (is('POST', 'strava', 'bests')) { await rateLimit(ctx.db, 'bests', 4, 900); return json(await strava.readBests(ctx, owner)); }
   if (is('POST', 'strava', 'disconnect')) return json({ ok: true, revoked: await disconnect(ctx, owner) });
   if (is('POST', 'erase')) {
     if ((await readJson(req, KB)).confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.');
@@ -153,9 +156,9 @@ async function home(ctx, owner) {
   const [runs, days, conn, phone] = await Promise.all([strava.listRuns(ctx.db, owner), readBody(ctx.db, owner), ctx.db.get(strava.CONN(owner)), ctx.db.get(PHONE(owner))]);
   return {
     now: new Date().toISOString(), sandbox: ctx.config.sandbox, origin: ctx.origin, race: DEFAULT_RACE, ai: Boolean(ctx.config.claudeKey),
-    strava: { status: ctx.config.sandbox ? 'sandbox' : conn?.status || 'disconnected', syncedAt: conn?.syncedAt || null, error: conn?.error || null, stale: Boolean(conn?.stale) },
+    strava: { status: ctx.config.sandbox ? 'sandbox' : conn?.status || 'disconnected', syncedAt: conn?.syncedAt || null, error: conn?.error || null, stale: Boolean(conn?.stale), unread: runs.filter(strava.unread).length },
     phone: { on: Boolean(phone?.hash), last: phone?.last || null, result: phone?.result || null },
-    runs: runs.map(({ line, ...r }) => ({ ...r, thumb: thumb(line) })), outline: runs[0]?.line ? decodePolyline(runs[0].line) : null, days,
+    runs: runs.map(({ line, bestAt, ...r }) => ({ ...r, thumb: thumb(line) })), outline: runs[0]?.line ? decodePolyline(runs[0].line) : null, days,
   };
 }
 
