@@ -3,10 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@testing-library/jest-dom": "^5.14.1",
     "@testing-library/react": "^13.0.0",
     "@testing-library/user-event": "^13.2.1",
+    "@vercel/functions": "^4.0.8",
+    "esbuild": "0.28.2",
+    "fast-xml-parser": "5.12.2",
     "framer-motion": "^12.38.0",
+    "pg": "8.23.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-icons": "^4.10.1",
@@ -16,9 +21,15 @@
   },
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build",
+    "build": "node health/scripts/build.mjs && react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "health:dev": "node health/scripts/build.mjs && node health/scripts/dev.mjs",
+    "health:sandbox": "node health/scripts/build.mjs && HEALTH_SANDBOX=1 node health/scripts/dev.mjs",
+    "health:test": "node --test \"health/test/*.test.mjs\"",
+    "health:e2e": "playwright test -c health/test/playwright.config.mjs",
+    "health:migrate": "node health/scripts/migrate.mjs",
+    "health:webhook": "node health/scripts/webhook.mjs"
   },
   "eslintConfig": {
     "extends": [
@@ -42,6 +53,9 @@
     "node": "20.x"
   },
   "devDependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@playwright/test": "1.66.1",
     "prettier": "3.0.3",
     "tailwindcss": "^3.3.3"
   }

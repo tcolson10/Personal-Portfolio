@@ -21,3 +21,10 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Trev's Health: generated bundle and local settings
+/public/health-assets
+/test-results
+/playwright-report
+.vercel
+.env
