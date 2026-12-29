@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as U from '../shared/units.mjs';
+import * as D from '../shared/dates.mjs';
+import * as A from '../shared/analytics.mjs';
+import { bodyNow } from '../shared/facts.mjs';
+import { HECKLES, heckle, LINES, pickRoast, roastFacts } from '../shared/roasts.mjs';
+import { parsePhone } from '../shared/phone.mjs';
+import { build, COACH, drawFallen, drawLogo, drawRunner, drawTrev, FRIENDS } from '../shared/trev.mjs';
+import { drawCoach } from '../shared/coach.mjs';
+import * as G from '../shared/game.mjs';
+import { PLACES } from '../shared/places.mjs';
+import { buildWorld, climb, DAY, drawMap, drawName, drawWorld, finishAt, NIGHT, PLACE_LENGTH } from '../shared/world.mjs';
+import { ink, Pixels } from '../shared/pixels.mjs';
+
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not within ${e} of ${b}`);
+let id = 0;
+const run = (date, km, extra = {}) => { const s = D.zonedToUtc(date, extra.time || '07:00:00'); return { id: String(id++), name: 'Loop', time: '07:00', date, start: s, distance: km * 1000, moving: km * 360, elapsed: km * 365, kind: null, ...extra }; };
+
+test('units convert and round only for display', () => {
+  near(U.MARATHON_M / U.M_PER_MI, 26.2188, 1e-4);
+  near(U.lbToKg(200), 90.718474); near(U.kgToLb(U.lbToKg(151.3)), 151.3);
+  assert.equal(U.fmtPace(14399 / 42195, 'imperial'), '9:09/mi');
+  assert.equal(U.fmtPace(14399 / 42195, 'metric'), '5:41/km');
+  assert.equal(U.fmtDuration(14399), '3:59:59'); assert.equal(U.fmtDuration(59.7), '1:00');
+  assert.equal(U.fmtDist(null, 'imperial'), '–'); assert.equal(U.fmtSigned(-0.04), '0.0'); assert.equal(U.fmtSigned(-0.6), '−0.6');
+  assert.equal(U.parseDuration('3:59:59'), 14399); assert.equal(U.parseDuration('52:10'), 3130); assert.equal(U.parseDuration('1:75:00'), null); assert.equal(U.parseDuration('abc'), null);
+});
+
+test('calendar days ignore DST', () => {
+  assert.equal(D.daysBetween('2027-03-13', '2027-03-15'), 2);
+  assert.equal(D.localDate('2027-05-15T05:59:00Z'), '2027-05-14'); assert.equal(D.localDate('2027-05-15T06:00:00Z'), '2027-05-15');
+  assert.equal(D.zonedToUtc('2027-01-10', '06:00'), '2027-01-10T13:00:00.000Z'); assert.equal(D.zonedToUtc('2027-06-10', '06:00'), '2027-06-10T12:00:00.000Z');
+  assert.equal(D.zonedToUtc('2027-03-14', '02:30'), '2027-03-14T09:30:00.000Z');
+  assert.equal(D.localParts(D.zonedToUtc('2026-11-01', '01:30')).time, '01:30:00');
+  assert.equal(D.weekStart('2026-12-27'), '2026-12-21'); assert.equal(D.weekStart('2026-12-28'), '2026-12-28');
+});
+
+test('timestamps parse from every export style', () => {
+  assert.equal(D.parseTimestamp('2024-02-06 14:30:00 -0800').instant, '2024-02-06T22:30:00.000Z');
+  assert.equal(D.parseTimestamp('2024-02-06 14:30:00 -0800').date, '2024-02-06');
+  assert.equal(D.parseTimestamp('01/09/2026, 6:05:00 PM').time, '18:05:00'); assert.equal(D.parseTimestamp('12/01/2026 12:10 AM').time, '00:10:00');
+  assert.equal(D.parseTimestamp('Dec 28, 2026, 1:35:12 AM', 'UTC').instant, '2026-12-28T01:35:12.000Z');
+  assert.equal(D.parseTimestamp('2026-02-30'), null); assert.equal(D.parseTimestamp('nope'), null);
+});
+
+test('weeks run Monday to Sunday and unknown history is not zero', () => {
+  const runs = [run('2026-12-20', 10), run('2026-12-21', 5), run('2026-12-27', 6), run('2026-12-27', 4, { time: '17:00:00' })];
+  const w = A.weekly(runs, '2026-12-29', 5);
+  assert.deepEqual(w.map((x) => x.distance), [0, 0, 10000, 15000, 0]); assert.deepEqual(w.map((x) => x.known), [false, false, true, true, true]);
+  assert.equal(w[3].count, 3); assert.equal(A.rolling(runs, '2026-12-27', 7).distance, 15000); assert.equal(A.rolling([], '2026-12-27', 7).count, 0);
+});
+
+const DAYS = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [D.addDays('2026-12-29', -i), { weight: i < 7 ? 80 : 82, fat: 20, sleep: 420 }]));
+test('body numbers: averages, change, start and stale readings', () => {
+  const b = bodyNow(DAYS, '2026-12-29'); near(b.weight, 80); near(b.month, -2); near(b.start, 82); assert.equal(b.sleep.value, 420); assert.equal(b.fat, 20);
+  const old = bodyNow(DAYS, '2027-02-01'); assert.equal(old.weight, null); assert.equal(old.month, null); assert.equal(old.sleep, null); assert.equal(old.weighed, '2026-12-29');
+  assert.equal(A.changeOver([{ date: '2026-12-29', value: 80 }], '2026-12-29').ok, false); assert.equal(bodyNow({}, '2026-12-29').weight, null);
+});
+
+const RACE = { name: 'Ogden Marathon', date: '2027-05-15', distance: 42195, goalSeconds: 14399 };
+const facts = (runs, days = {}, today = '2026-12-29') => roastFacts({ runs, days, race: RACE, today });
+test('every roast can be told, reads cleanly and never guesses', () => {
+  const all = [facts([]), facts([run('2026-12-28', 4, { moving: 4 * 420, elapsed: 4 * 420 + 400, hr: 160, climb: 150, time: '06:00:00' }), run('2026-12-20', 25)], DAYS), facts([run('2026-12-10', 12, { moving: 12 * 330, indoor: true, time: '21:00:00' })], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 162 - x.weight, sleep: 300 }]))),
+    facts([run('2026-12-28', 8), run('2026-12-20', 5)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { ...x, weight: 80, sleep: 500 }]))), facts([run('2026-12-28', 8), run('2026-12-17', 25)], DAYS, '2026-12-29'), facts([run('2026-12-28', 5), run('2026-12-20', 9)], { '2026-12-01': { weight: 80 } }), facts([run('2026-12-28', 8)], Object.fromEntries(Object.entries(DAYS).map(([d, x]) => [d, { weight: 162 - x.weight }])))];
+  const told = new Set();
+  for (const f of all) LINES.forEach(([needs, line], i) => { if (!needs.split(' ').filter(Boolean).every((k) => { assert.ok(k in f, `unknown fact ${k}`); return f[k] != null; })) return; const t = line(f); told.add(i); assert.ok(!/undefined|null|NaN|–|\[object/.test(t), t); assert.ok(t.length <= 115, t); });
+  assert.deepEqual(LINES.map((l, i) => (told.has(i) ? null : l[0])).filter((x) => x !== null), [], 'lines nothing can trigger');
+  assert.ok(!LINES.some(([, l]) => /\bhips?\b|injur|starv|\bdiet|\bkill/i.test(l.toString())));
+});
+test('Coach swears rarely, and only damn or hell', () => {
+  const said = [...LINES.map(([, line]) => line.toString()), ...Object.values(HECKLES).flat()]; assert.ok(!said.some((s) => /\b(shit\w*|ass|asses|asshole|bitch\w*|bastard\w*|crap\w*|piss\w*|f+u+c+k\w*)\b/i.test(s))); const n = said.filter((s) => /\b(damn|hell)\b/i.test(s)).length; assert.ok(n > 3 && n < LINES.length / 8, `${n} of ${LINES.length}`);
+});
+test('roasts do not repeat until all that fit are used up', () => {
+  const f = facts([run('2026-12-28', 8)], DAYS); const fit = LINES.filter(([n]) => n.split(' ').filter(Boolean).every((k) => f[k] != null)).length; const told = [];
+  for (let i = 0; i < fit; i += 1) told.push(pickRoast(f, told).id);
+  assert.equal(new Set(told).size, fit); assert.ok(fit > 40, `${fit} fit an ordinary day`);
+  const again = pickRoast(f, told).id; assert.ok(told.indexOf(again) < fit / 2, 'the oldest come back first');
+});
+
+test('phone: matching lists, one line per sample, and any date style', () => {
+  const r = parsePhone(['[weight dates]', '2026-12-28T06:30:00-07:00', 'Dec 29, 2026 at 6:31\u202fAM', '[weight lb]', '180.4', '181 lb', '[fat dates]', '2026-12-28T06:30:00-07:00', '[fat]', '0.185', '[sleep starts]', '2026-12-28T22:30:00-07:00', '2026-12-29T01:00:00-07:00', '[sleep ends]', '2026-12-29T01:00:00-07:00', '2026-12-29T06:00:00-07:00', '[sleep stages]', 'Core', 'REM'].join('\r\n'));
+  near(r.days['2026-12-28'].weight, 81.83); near(r.days['2026-12-29'].weight, 82.1, 0.01); near(r.days['2026-12-28'].fat, 18.5); assert.equal(r.days['2026-12-29'].sleep, 450); assert.equal(r.days['2026-12-29'].rem, 300); assert.equal(r.skipped, 0);
+  const l = parsePhone('[weight]\n12/29/26, 6:30 AM | 80 kg\n12/29/26, 9:00 PM | 90 kg\n[weight]\n12/29/26, 1:00 AM | 85 kg\n'); assert.equal(l.days['2026-12-29'].weight, 80, 'the first morning reading wins');
+});
+test('phone: bad input is reported, never guessed', () => {
+  const r = parsePhone('[weight dates]\n2026-12-28\n2026-12-29\n[weight lb]\n180\n[fat]\n2026-12-29 | 99\n2026-12-29 | x\nhello'); assert.deepEqual(r.days, {}); assert.equal(r.skipped, 4); assert.ok(r.problems.some((p) => /different lengths/.test(p)));
+  assert.equal(parsePhone('[weight]\n2026-12-29 | 180').skipped, 1, 'no unit, no weight'); assert.deepEqual(parsePhone('').days, {});
+});
+test('phone: two devices on one night are merged, not added', () => {
+  const line = (a, b, v) => `2026-12-${a}:00-07:00 | 2026-12-${b}:00-07:00 | ${v}`;
+  const r = parsePhone(['[sleep]', line('28T22:00', '29T05:00', 'Asleep'), line('28T22:10', '29T05:10', 'Core'), line('28T21:30', '29T06:00', 'In Bed'), line('29T13:00', '29T13:30', 'Core')].join('\n')); assert.equal(r.days['2026-12-29'].sleep, 430);
+});
+
+test('the longest-run plan rises to 20 miles and stops', () => { near(A.plannedLongRun(300) / U.M_PER_MI, 6); near(A.plannedLongRun(21) / U.M_PER_MI, 20); near(A.plannedLongRun(-5) / U.M_PER_MI, 20); assert.ok(A.plannedLongRun(100) > A.plannedLongRun(101)); });
+test('every sprite draws inside its frame, and the belly follows the numbers', () => {
+  const ref = { weight: 80, bodyFat: 20 }; assert.equal(build({}, ref).belly, 0); assert.equal(build({ weight: 90 }, {}).belly, 0); assert.ok(build({ weight: 90, bodyFat: 25 }, ref).belly > 2); assert.ok(build({ weight: 72, bodyFat: 15 }, ref).belly < 0); assert.ok(build({ weight: 999, bodyFat: 90 }, ref).belly <= 6);
+  const inside = (p, sides) => { let n = 0; for (let i = 0; i < p.d.length; i += 1) if (p.d[i]) { n += 1; const x = i % p.w; if (sides) assert.ok(x > 0 && x < p.w - 1 && i >= p.w && i < p.d.length - p.w, `touches the frame at ${x}`); } assert.ok(n > 500); };
+  for (const mode of ['run', 'stand', 'flex', 'jump']) for (const belly of [-2, 0, 6]) for (const mood of ['', 'happy', 'sad']) for (let frame = 0; frame < 12; frame += 1) inside(drawTrev({ mode, belly, mood, frame, air: frame / 11, squash: mode === 'stand' ? frame / 11 : 0, blink: frame === 3 }), true);
+  for (const who of [...FRIENDS, COACH]) for (const mood of ['', 'smile']) for (let frame = 0; frame < 12; frame += 1) inside(drawRunner(who, { mode: 'run', mood, frame }), true);
+  for (let k = 0.1; k < 1; k += 0.2) { inside(drawTrev({ mode: 'run', punch: k })); inside(drawTrev({ mode: 'jump', punch: k })); } for (const who of FRIENDS) { const { p, floor } = drawFallen(who); assert.ok(floor > 20 && floor < p.h); }
+  const logo = drawLogo(); assert.equal(logo.d[0], 0, 'the logo has no background'); assert.ok(drawLogo({ tile: '#fdf0da' }).d.every(Boolean));
+  for (const pose of ['rest', 'point', 'palm', 'peek', 'clip']) for (const mouth of [0, 1, 2]) inside(drawCoach({ pose, mouth, glint: 5 }));
+  const p = new Pixels(97, 140); drawWorld(p, buildWorld(DAY), 12345, 3); assert.ok(p.d.every(Boolean), 'no holes in the scenery'); assert.ok(drawMap(90, 100, DAY, 0.4).d.every(Boolean)); assert.ok(climb(0) < climb(0.5) && climb(0.5) < climb(1) && climb(1) <= 1.01);
+});
+const play = (g, seconds, each = () => {}) => { const seen = []; for (let t = 0; t < seconds; t += 1 / 60) { each(g); G.tick(g, 1 / 60, 280); seen.push(...g.events.splice(0)); } return seen; };
+test('game: holding a key changes speed, and letting go returns to a jog', () => {
+  const far = (way) => { const g = G.newGame(40, () => 0.99); if (way) G.hold(g, way, true); const from = g.x; play(g, 4); return g.x - from; }; const jog = far(); assert.ok(far('fast') > jog * 1.5); assert.ok(far('slow') < jog * 0.6);
+  const g = G.newGame(40, () => 0.99); G.hold(g, 'fast', true); play(g, 2); assert.ok(g.pace > 1.6); G.hold(g, 'fast', false); play(g, 2); assert.ok(Math.abs(g.pace - 1) < 0.02);
+});
+test('game: a punch flattens a friend in reach and nobody else', () => {
+  const g = G.newGame(40, () => 0.99); G.punch(g); assert.deepEqual(play(g, 1), [], 'nobody there'); const seen = play(g, 30, () => { if (g.friend && !g.friend.fell && !g.friend.cross && Math.abs(g.friend.x - 140 - 18) < 10) G.punch(g); }); assert.ok(seen.filter((e) => e === 'punch').length >= 2);
+  const b = G.newGame(40, () => 0.99); play(b, 60); G.hold(b, 'slow', true); assert.ok(play(b, 45).includes('passed'), 'dawdling gets him passed');
+});
+test('game: there is one finish line, at the end, and jumping catches snacks', () => {
+  const g = G.newGame(40, () => 0.99); const lap = (PLACE_LENGTH * PLACES.length) / 68; assert.equal(play(g, lap).filter((e) => e === 'finish').length, 1); assert.equal(PLACES.filter((v) => v.finish).length, 1); assert.ok(PLACES.at(-1).finish, 'and it is at the end'); assert.equal(finishAt(280, 2000), null);
+  const j = G.newGame(40, () => 0.99); assert.ok(play(j, 30, () => { if (j.snack && j.snack.x < 160) G.jump(j); }).includes('snack'));
+});
+test('every place paints the whole screen, day and night, and every sign and name can be spelled', () => {
+  for (const P of [DAY, NIGHT]) { const world = buildWorld(P); for (let i = 0; i < PLACES.length * 3; i += 1) for (const [w, h] of [[280, 125], [130, 171]]) { const g = G.newGame(40, () => 0.99); g.x = (i / 3) * PLACE_LENGTH; g.time = i * 1.7; assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole at ${i}`); } }
+  for (const word of [...PLACES.map((v) => v.sign), 'FINISH', ...FRIENDS.flatMap((f) => [f.name, f.ouch])]) for (const l of word.replace(/ /g, '')) { const p = new Pixels(20, 20); drawName(p, l, 10, 15); assert.ok(p.d.includes(ink('#ffcf3f')), `no letter ${l}`); }
+  for (const kind of Object.keys(HECKLES)) assert.notEqual(heckle(kind, HECKLES[kind][0], () => 0), HECKLES[kind][0]);
+});
+const meet = (kind) => { const g = G.newGame(PLACES.findIndex((v) => v.guest === kind) * PLACE_LENGTH, () => 0); play(g, 20, () => { if (g.guest && g.guest.x < 172 && !g.scene && !g.guest.mad) G.punch(g); }); return g; };
+const world = buildWorld(NIGHT); const film = (g, seconds) => play(g, seconds, () => { if (Math.floor(g.time * 60) % 6 === 0) for (const [w, h] of [[280, 123], [119, 171]]) assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole in ${g.scene?.kind}`); });
+test('game: punching an alien means a minute in space, then home', () => {
+  const g = G.newGame(PLACES.findIndex((v) => v.guest === 'alien') * PLACE_LENGTH, () => 0); let took = 0; for (let i = 0; i < 60 * 20 && !g.scene; i += 1) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } assert.equal(g.scene.kind, 'abduct'); const from = g.x; film(g, 6); assert.equal(g.scene.kind, 'space');
+  while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 45 && took < 66, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
+});
+test('game: Bigfoot comes back half a minute later, and it ends the game', () => {
+  const g = meet('bigfoot'); assert.ok(g.grudge > 0 && !g.scene); let t = 0; while (!g.scene && t < 40) { play(g, 0.1); t += 0.1; } assert.equal(g.scene.kind, 'grab'); const seen = film(g, 19); assert.ok(seen.includes('eaten')); assert.equal(g.scene.kind, 'over'); G.jump(g); assert.equal(g.scene, null); assert.equal(g.x, 40); assert.equal(g.grudge, 0);
+  const calm = G.newGame(PLACES.findIndex((v) => v.guest === 'bigfoot') * PLACE_LENGTH, () => 0); play(calm, 60); assert.equal(calm.scene, null, 'leave him alone and he leaves you alone');
+});
+test('game: punch Coach and he catches up, and the black eyes last a while', () => {
+  const g = meet('coach'); assert.equal(g.scene?.kind || (g.bruised ? 'after' : g.payback ? 'soon' : ''), 'after'); const h = G.newGame(PLACES.findIndex((v) => v.guest === 'coach') * PLACE_LENGTH, () => 0); let t = 0; while (h.scene?.kind !== 'beat' && t < 30) { if (h.guest && h.guest.x < 172 && !h.guest.mad) G.punch(h); film(h, 0.05); t += 0.05; } assert.equal(h.scene.kind, 'beat'); assert.ok(film(h, 7).includes('beaten')); assert.ok(h.bruised > 20); play(h, 26); assert.equal(h.bruised, 0);
+});
+test('game: strangers are rare, and snack after snack shows on him', () => {
+  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) met += 1; was = g.guest; }); } assert.ok(met >= 3 && met <= 20, `${met} in six trips`);
+  const g = G.newGame(40, () => 0.99); film(g, 1); let top = 0; play(g, 60, () => { if (g.snack && g.snack.x < 158) G.jump(g); top = Math.max(top, g.fat); }); assert.ok(top > 5, `${top}`); film(g, 3); const caught = g.row; assert.ok(caught > 4); play(g, 20); assert.equal(g.row, 0, 'a miss breaks the run'); 
+});
+test('records: Strava’s best inside a run wins, a whole run of that length counts, and the rest stay empty', () => {
+  const r = (id, distance, moving, best) => ({ id, date: '2026-12-01', distance, moving, best }); const [k5, k10, half, full] = A.records([r('a', 16000, 6000, { k5: 1500, k10: 3300 }), r('b', 5020, 1600, {}), r('c', 10100, 3100), r('d', 30000, 9000, { k5: 1490 })]);
+  assert.deepEqual([k5.seconds, k5.run.id], [1490, 'd']); assert.equal(k10.run.id, 'c'); near(k10.seconds, 3100 / 1.01, 0.01); assert.equal(half.run, undefined); assert.equal(full.seconds, undefined);
+});
+test('the weekly average leaves out this week and weeks before the first run', () => { const r = (date, distance) => ({ date, distance, moving: 1 }); const x = A.weeklyAverage([r('2026-12-29', 9000), r('2026-12-22', 6000), r('2026-12-15', 2000)], '2026-12-29'); assert.equal(x.weeks, 2); near(x.distance, 4000); });
+test('friends leave before a stranger shows up', () => { const g = G.newGame(40, () => 0); let both = 0; play(g, 60, () => { if (g.scene) return; if (g.guest && g.friend && !g.friend.fell && !g.friend.nope && Math.abs(g.guest.x - g.friend.x) < 20) both += 1; }); assert.equal(both, 0); });
+test('game: he slims down again by running, and sprinting is quicker', () => { const time = (fast) => { const g = G.newGame(40, () => 0.99); g.fat = 6; if (fast) G.hold(g, 'fast', true); let t = 0; while (g.fat && t < 120) { play(g, 0.5); t += 0.5; } assert.ok(g.slim > 0); return t; }; const jog = time(false); assert.ok(jog < 60, `${jog}`); assert.ok(time(true) < jog * 0.6); });
+test('a round belly at every size stays inside the frame', () => { for (let belly = 6; belly <= 18; belly += 1) for (const mode of ['run', 'jump', 'stand']) for (let frame = 0; frame < 12; frame += 3) { const p = drawTrev({ mode, belly, frame, air: frame / 11 }); for (let y = 0; y < p.h; y += 1) assert.ok(!p.d[y * p.w] && !p.d[y * p.w + p.w - 1]); } });

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/health.mjs": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health?__area=page" },
+    { "source": "/health/:path*", "destination": "/api/health?__area=page&__path=:path*" },
+    { "source": "/api/health/:path*", "destination": "/api/health?__area=api&__path=:path*" }
+  ],
+  "crons": [
+    { "path": "/api/health/cron/morning", "schedule": "0 11 * * *" },
+    { "path": "/api/health/cron/evening", "schedule": "0 23 * * *" }
+  ]
+}

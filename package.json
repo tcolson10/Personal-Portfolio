@@ -3,22 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@google-cloud/firestore": "9.4.1",
     "@testing-library/jest-dom": "^5.14.1",
     "@testing-library/react": "^13.0.0",
     "@testing-library/user-event": "^13.2.1",
+    "@vercel/functions": "^4.0.8",
+    "esbuild": "0.28.2",
     "framer-motion": "^12.38.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-icons": "^4.10.1",
     "react-scripts": "5.0.1",
     "react-scroll": "^1.8.9",
-    "web-vitals": "^2.1.0"
+    "web-vitals": "^2.1.0",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build",
+    "build": "node health/scripts/build.mjs && react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "health:dev": "node health/scripts/build.mjs && node health/scripts/dev.mjs",
+    "health:sandbox": "node health/scripts/build.mjs && HEALTH_SANDBOX=1 node health/scripts/dev.mjs",
+    "health:test": "node --test \"health/test/*.test.mjs\"",
+    "health:e2e": "playwright test -c health/test/playwright.config.mjs",
+    "health:webhook": "node health/scripts/webhook.mjs"
   },
   "eslintConfig": {
     "extends": [
@@ -39,9 +49,12 @@
     ]
   },
   "engines": {
-    "node": "20.x"
+    "node": "26.x"
   },
   "devDependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/jersey-10": "^6.0.0",
+    "@playwright/test": "1.66.1",
     "prettier": "3.0.3",
     "tailwindcss": "^3.3.3"
   }
