@@ -177,12 +177,12 @@ test('fastest times: read once, kept across syncs, dropped when the run changes,
   const best_efforts = [{ name: '1 mile', distance: 1609, elapsed_time: 400 }, { name: '5K', distance: 5000, elapsed_time: 1500 }]; const s = fake.fetch;
   // Like the real one, the list leaves the best efforts out.
   fake.fetch = async (url, init) => { const r = await s(url, init); if (!new URL(url).pathname.endsWith('/athlete/activities') || !r.ok) return r; return fake.J((await r.json()).map(({ best_efforts: _, ...a }) => a)); };
-  fake.list = [act(1, { best_efforts }), act(2), act(4, { distance: 3000 })]; const { cookie } = await signIn(); assert.equal((await home(cookie)).strava.unread, 2, 'too short to matter is not counted');
+  fake.list = [act(1, { best_efforts }), act(2), act(4, { distance: 1500 })]; const { cookie } = await signIn(); assert.equal((await home(cookie)).strava.unread, 2, 'too short to matter is not counted');
   const read = async () => (await send('POST', '/api/health/strava/bests', { cookie })).json(); assert.deepEqual(await read(), { left: 0, error: null });
-  const of = async (id) => (await home(cookie)).runs.find((r) => r.id === id); assert.deepEqual((await of('1')).best, { k5: 1500 }); assert.deepEqual((await of('2')).best, {}); assert.equal((await of('1')).bestAt, undefined);
-  await sync(cookie); assert.deepEqual((await of('1')).best, { k5: 1500 }); fake.calls = []; await read(); assert.equal(fake.calls.length, 0, 'nothing is read twice');
+  const of = async (id) => (await home(cookie)).runs.find((r) => r.id === id); assert.deepEqual((await of('1')).best, { mile: 400, k5: 1500 }); assert.deepEqual((await of('2')).best, { mile: null }); assert.equal((await of('1')).bestAt, undefined);
+  await sync(cookie); assert.deepEqual((await of('1')).best, { mile: 400, k5: 1500 }); fake.calls = []; await read(); assert.equal(fake.calls.length, 0, 'nothing is read twice');
   fake.list[0] = act(1, { distance: 5200 }); await sync(cookie); assert.equal((await of('1')).best, undefined, 'a cropped run is read again');
-  fake.list[0] = act(1, { distance: 5200, best_efforts }); await hook({ object_id: 1, aspect_type: 'update' }); assert.deepEqual((await of('1')).best, { k5: 1500 });
+  fake.list[0] = act(1, { distance: 5200, best_efforts }); await hook({ object_id: 1, aspect_type: 'update' }); assert.deepEqual((await of('1')).best, { mile: 400, k5: 1500 });
   const m = await db.get(`health/${OWNER}/runs/2026-12`); m.runs[1].bestAt = Date.now() - 6.1 * DAY; await db.set(`health/${OWNER}/runs/2026-12`, m); fake.fail = () => fake.J({}, 500); await cron(); assert.equal((await db.get(`health/${OWNER}/runs/2026-12`)).runs[1].best, undefined);
   fake.fail = () => fake.J({}, 429); assert.equal((await read()).error, 'rate_limited'); assert.equal((await home(cookie)).runs.length, 3, 'a limit changes nothing');
 });

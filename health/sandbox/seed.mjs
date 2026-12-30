@@ -44,7 +44,7 @@ export async function seed(db, now) {
   const addRun = async (date, time, distance, pace, { name = 'Easy loop', indoor = false } = {}) => {
     const start = zonedToUtc(date, time); if (Date.parse(start) > now - 7200000) return;
     const moving = Math.round(distance * pace); const track = indoor ? null : makeTrack(distance, moving, Math.round(distance) + Number(date.slice(-2))); id += 1;
-    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), open: name !== 'Cruise intervals', name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null, best: Object.fromEntries(RECORDS.filter(([, , m]) => !indoor && distance >= m).map(([k, , m]) => [k, Math.round(m * pace * 0.985)])) };
+    (months[date.slice(0, 7)] ||= {})[id] = { id: String(id), open: name !== 'Cruise intervals', name, indoor, start, date, time: time.slice(0, 5), distance, moving, elapsed: moving + Math.round(rnd() * 90), climb: indoor ? null : Math.round(distance / 110), hr: indoor ? null : 142 + Math.round(rnd() * 14), maxHr: indoor ? null : 168, line: track ? encodePolyline(track.lat, track.lng) : null, best: Object.fromEntries(RECORDS.filter(([, , m]) => !indoor && distance >= m).map(([k, , m]) => [k, Math.round(m * pace * (k === 'mile' ? 0.93 : 0.985))])) };
     await db.set(`${at}/tracks/${id}`, { at: now, json: JSON.stringify(track) });
   };
   const first = weekStart(addDays(today, -7 * 30));

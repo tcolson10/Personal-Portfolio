@@ -116,8 +116,8 @@ export async function api(ctx, owner, path) {
   return r.json();
 }
 
-/** Strava's own fastest 5K, 10K, half and marathon inside a run, in seconds. Only the full activity has them. */
-function bestsOf(a) { const out = {}; for (const e of a?.best_efforts || []) { const d = RECORDS.find(([, , m]) => Math.abs(e.distance - m) < 20); if (d && e.elapsed_time > 0) out[d[0]] = e.elapsed_time; } return out; }
+/** Strava's own fastest mile, 5K, 10K, half and marathon inside a run, in seconds. Only the full activity has them. `mile` is always there, so a run read before miles counted is read again. */
+function bestsOf(a) { const out = { mile: null }; for (const e of a?.best_efforts || []) { const d = RECORDS.find(([, , m]) => Math.abs(e.distance - m) < 20); if (d && e.elapsed_time > 0) out[d[0]] = e.elapsed_time; } return out; }
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export function toRun(a) {
   const type = a?.sport_type || a?.type;
@@ -140,7 +140,7 @@ export async function listRuns(db, owner) {
 }
 const DAY = 86400000; const same = (a, b) => a && a.distance === b.distance && a.moving === b.moving && a.start === b.start;
 /** Long enough to hold a record, and not read yet. */
-export const unread = (r) => r.distance >= RECORDS[0][2] && !r.best;
+export const unread = (r) => r.distance >= RECORDS[0][2] && r.best?.mile === undefined;
 /** Saves only while connected, inside the transaction, so work already in flight can't undo a disconnect. */
 const whileConnected = async (t, owner) => { const c = await t.get(CONN(owner)); if (!LIVE.includes(c?.status)) throw new ProviderError('not_connected'); return c; };
 
@@ -183,7 +183,7 @@ export async function syncStrava(ctx, owner) {
 /** Reads the fastest times out of a few runs at a time, likeliest records first. Copies older than four days are read again, because nothing may pass seven. */
 export async function readBests(ctx, owner, max = 20) {
   const till = Date.now() + 25000; let error = null;
-  const likely = (r) => (r.best ? 3 + r.bestAt / 1e13 : r.distance > 21000 ? 0 : 1 + (r.moving || 0) / r.distance / 10);
+  const likely = (r) => (r.best && !unread(r) ? 3 + r.bestAt / 1e13 : r.distance > 21000 ? 0 : 1 + (r.moving || 0) / r.distance / 10);
   const todo = (await listRuns(ctx.db, owner)).filter((r) => unread(r) || r.bestAt < Date.now() - 4 * DAY).sort((a, b) => likely(a) - likely(b)).slice(0, max);
   try {
     while (todo.length && !error && Date.now() < till) {

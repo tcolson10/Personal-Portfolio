@@ -152,7 +152,7 @@ test('game: strangers are rare, and snack after snack shows on him', () => {
   const g = G.newGame(40, () => 0.99); film(g, 1); let top = 0; play(g, 60, () => { if (g.snack && g.snack.x < 158) G.jump(g); top = Math.max(top, g.fat); }); assert.ok(top > 5, `${top}`); film(g, 3); const caught = g.row; assert.ok(caught > 4); play(g, 20); assert.equal(g.row, 0, 'a miss breaks the run'); 
 });
 test('records: Strava’s best inside a run wins, a whole run of that length counts, and the rest stay empty', () => {
-  const r = (id, distance, moving, best) => ({ id, date: '2026-12-01', distance, moving, best }); const [k5, k10, half, full] = A.records([r('a', 16000, 6000, { k5: 1500, k10: 3300 }), r('b', 5020, 1600, {}), r('c', 10100, 3100), r('d', 30000, 9000, { k5: 1490 })]);
+  const r = (id, distance, moving, best) => ({ id, date: '2026-12-01', distance, moving, best }); const [mile, k5, k10, half, full] = A.records([r('a', 16000, 6000, { k5: 1500, k10: 3300 }), r('b', 5020, 1600, {}), r('c', 10100, 3100), r('d', 30000, 9000, { k5: 1490, mile: 455 })]); assert.deepEqual([mile.label, mile.seconds, mile.run.id], ['1 mile', 455, 'd']);
   assert.deepEqual([k5.seconds, k5.run.id], [1490, 'd']); assert.equal(k10.run.id, 'c'); near(k10.seconds, 3100 / 1.01, 0.01); assert.equal(half.run, undefined); assert.equal(full.seconds, undefined);
 });
 test('the weekly average leaves out this week and weeks before the first run', () => { const r = (date, distance) => ({ date, distance, moving: 1 }); const x = A.weeklyAverage([r('2026-12-29', 9000), r('2026-12-22', 6000), r('2026-12-15', 2000)], '2026-12-29'); assert.equal(x.weeks, 2); near(x.distance, 4000); });

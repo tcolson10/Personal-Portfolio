@@ -16,8 +16,8 @@ test('home is one page: poster, roast, what I did, what I look like', async ({ p
   expect(told.size).toBe(11); await page.reload(); await expect(line).not.toBeEmpty(); expect(told.has(await line.innerText())).toBe(false); await expect(page.locator('.tag')).toHaveCount(3);
 });
 test('my numbers: totals, and each record opens its run', async ({ page }) => {
-  await expect(page.locator('.tiles .stat')).toHaveCount(4); await expect(page.locator('.bests li')).toHaveCount(4); await expect(page.locator('.bests a')).toHaveCount(3); await expect(page.locator('.bests li').last()).toContainText('Marathon');
-  await page.locator('.bests a').nth(2).click(); await expect(page.getByRole('heading', { name: 'Lakeside Half' })).toBeVisible();
+  await expect(page.locator('.tiles .stat')).toHaveCount(4); await expect(page.locator('.bests li')).toHaveCount(5); await expect(page.locator('.bests a')).toHaveCount(4); await expect(page.locator('.bests li').last()).toContainText('Marathon');
+  await page.locator('.bests a').nth(3).click(); await expect(page.getByRole('heading', { name: 'Lakeside Half' })).toBeVisible();
 });
 /** Nobody rare turns up, so nothing gets between him and the next snack or friend. */
 const quiet = async (page) => { test.setTimeout(45000); await page.addInitScript(() => { Math.random = () => 0.99; }); await page.reload(); await expect(page.locator('.arcade')).toBeVisible(); };

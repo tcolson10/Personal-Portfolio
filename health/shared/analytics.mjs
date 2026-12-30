@@ -42,7 +42,7 @@ export function changeOver(series, today, days = 28, min = 3) {
 }
 
 /** The distances worth a trophy. */
-export const RECORDS = [['k5', '5K', 5000], ['k10', '10K', 10000], ['half', 'Half marathon', 21097.5], ['full', 'Marathon', 42195]];
+export const RECORDS = [['mile', '1 mile', 1609.344], ['k5', '5K', 5000], ['k10', '10K', 10000], ['half', 'Half marathon', 21097.5], ['full', 'Marathon', 42195]];
 /**
  * The fastest time at each distance. Strava finds the quickest 5K hiding inside a longer run. Where it has not said
  * (treadmills, or a run not read yet), a run of just about that length counts at its own average pace.
