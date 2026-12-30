@@ -62,11 +62,11 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const mix = (a, b, k) =>
  * belly: extra pixels of gut. Starts to show past 16% body fat and is hard to miss by 30%.
  * cut: 0 to 1, how much muscle shows through. Nothing above 17% body fat, abs from 12% down, everything by 8%.
  * muscle: 0 to 1, how big the muscle is. Everything but fat, divided by height squared, so tall doesn't count as jacked.
- *   About 17 is slim, 20 is ordinary, and 25 is as big as people get by lifting. Weight over BMI is height squared.
+ *   Home scales count bone, water and organs too, so they read high. Under 21 is a twig, 22 is slim, and 27 is as big as people get by lifting.
  */
 export function build({ weight, bodyFat, lean, bmi } = {}) {
   const fat = bodyFat ?? null; const solid = lean ?? (weight && fat !== null ? weight * (1 - fat / 100) : null); const size = solid && weight && bmi ? solid / (weight / bmi) : null;
-  return { belly: fat === null ? 1 : clamp((fat - 16) * 0.55, 0, 12), cut: fat === null ? 0.2 : clamp((17 - fat) / 9, 0, 1), muscle: size === null ? 0.45 : clamp((size - 17) / 7.5, 0, 1), size };
+  return { belly: fat === null ? 1 : clamp((fat - 16) * 0.55, 0, 12), cut: fat === null ? 0.2 : clamp((17 - fat) / 9, 0, 1), muscle: size === null ? 0.2 : clamp((size - 20.8) / 6.2, 0, 1), size };
 }
 /** Finds the knee between hip and ankle. Knees only go forward. */
 function knee([ax, ay], [bx, by], l) {
@@ -82,7 +82,7 @@ function footAt(phase) { const q = (((phase % 1) + 1) % 1) * 8; const i = Math.f
  * `lose` leaves parts off: n and f for the near and far arm, h for the head. Stuffing shows.
  * A jump is posed by `air`, 0 at take-off to 1 at landing. `squash` (0 to 1) is the landing.
  */
-let him = { wolf: false, muscle: 0.45, cut: 0.2 };
+let him = { wolf: false, muscle: 0.2, cut: 0.2 };
 /** Everything of him drawn inside `fn` has this build, and is a werewolf if `wolf` says so. */
 export function asHim(how, fn) { const was = him; him = { ...him, ...how }; try { return fn(); } finally { him = was; } }
 /** Abs start here, which is 12% body fat. */
@@ -129,7 +129,7 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
   };
   // Arms up, facing the mirror. Every width here comes from the same two numbers, muscle and softness, so he grows all over or not at all.
   const g = muscle; const soft = clamp(belly / 12, 0, 1); const pump = f % 6 > 2 ? 0.5 : 0; const GLOW = wolf ? '#a8917f' : '#ffe2cb'; const deep = cut > 0.65 ? SK[2] : SK[1];
-  const B = { neck: 2.4 + g * 0.9 + soft * 0.6, sh: 6.8 + g * 2.6 + soft * 1.2, delt: 2.3 + g * 1.1 + soft * 0.5, arm: 1.5 + g * 0.9 + soft, fore: 1.5 + g * 0.8 + soft * 0.7, wrist: 1.1 + g * 0.3 + soft * 0.3, waist: 4.6 + g * 0.6 + soft * 3 - cut * 0.4, hips: 4.8 + g * 0.6 + soft * 2, thigh: 2.5 + g * 0.9 + soft, calf: 1.7 + g * 0.7 + soft * 0.5 };
+  const B = { neck: 2.4 + g * 0.9 + soft * 0.6, sh: 6.1 + g * 3.3 + soft * 1.2, delt: 1.9 + g * 1.5 + soft * 0.5, arm: 1.2 + g * 1.2 + soft, fore: 1.2 + g * 1.1 + soft * 0.7, wrist: 1 + g * 0.4 + soft * 0.3, waist: 4.4 + g * 0.8 + soft * 3 - cut * 0.4, hips: 4.5 + g * 0.9 + soft * 2, thigh: 2.2 + g * 1.2 + soft, calf: 1.5 + g * 0.9 + soft * 0.5 };
   const cx = neck[0]; const top = neck[1] + 1; const rows = hip[1] - top + 3; const shirtless = cut >= ABS;
   /** Rubs off single pixels that stick out, so curves stay smooth at every size. */
   const tidy = (q) => { const { d } = q; const off = []; for (let i = W; i < d.length - W; i += 1) if (d[i] && !!d[i - 1] + !!d[i + 1] + !!d[i - W] + !!d[i + W] < 2) off.push(i); off.forEach((i) => { d[i] = 0; }); };
@@ -141,13 +141,13 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
     part(SHORTS[2], (q) => q.limb(x, y, x + s * 0.4, y + 1.8, B.thigh + 0.5, B.thigh + 0.7, SHORTS[0], SHORTS[1]));
   };
   const curl = (s) => {
-    const [ax, ay] = [cx + s * (B.sh - 0.6), top + 3]; const el = [ax + s * 9.5, ay + 0.8 - pump]; const to = [el[0] + s * 0.3, el[1] - 9.5]; const at = (k) => mix(ax, el[0], k); const peak = B.arm + 0.5 + g * 1.2 + pump;
+    const [ax, ay] = [cx + s * (B.sh - 0.6), top + 3]; const el = [ax + s * 9.5, ay + 0.8 - pump]; const to = [el[0] + s * 0.3, el[1] - 9.5]; const at = (k) => mix(ax, el[0], k); const peak = B.arm + 0.3 + g * 1.4 + pump;
     part(SK[2], (q) => {
       q.limb(...el, ...to, B.fore, B.wrist, SK[0], SK[1]); q.oval(el[0] + s * 0.2, el[1] - 2.6, B.fore + 0.1, 2.4, SK[0]); // forearm, thickest by the elbow
       q.limb(ax, ay, ...el, B.arm, B.fore, SK[0], SK[1]); q.oval(at(0.5), ay + 0.9, 3, B.arm + 0.2 + g * 0.5, SK[1]); q.oval(at(0.54), ay - 0.5, 2.4 + g * 0.4, peak, SK[0]); // triceps under, biceps over
       q.oval(ax, ay, B.delt, B.delt, SK[0]); tidy(q);
     });
-    if (cut > 0.2) { p.line(at(0.2) + s * B.delt * 0.35, ay - 1, at(0.2) + s * B.delt * 0.2, ay + 1.6, 1, SK[1]); p.line(at(0.36), ay + B.arm * 0.5, at(0.76), ay + B.arm * 0.4, 1, SK[1]); p.rect(at(0.52) - 0.5, ay - peak + 0.6, 2, 1, GLOW); p.dot(ax, ay - B.delt + 1, GLOW); }
+    if (cut > 0.5 || (cut > 0.2 && g > 0.4)) { p.line(at(0.2) + s * B.delt * 0.35, ay - 1, at(0.2) + s * B.delt * 0.2, ay + 1.6, 1, SK[1]); p.line(at(0.36), ay + B.arm * 0.5, at(0.76), ay + B.arm * 0.4, 1, SK[1]); p.rect(at(0.52) - 0.5, ay - peak + 0.6, 2, 1, GLOW); p.dot(ax, ay - B.delt + 1, GLOW); }
     if (cut > 0.6) p.line(el[0], el[1] - 2, el[0] - s * 0.4, el[1] - 5, 1, SK[1]);
     if (s < 0) { const w = B.wrist; p.rect(to[0] - w, to[1] + 2, w * 2 + 1, 2, BAND[1]); p.dot(to[0], to[1] + 2, '#7ff0cf'); } part(SK[2], (q) => q.art(FIST, to[0] - 2, to[1] - 3, { a: SK[0], b: SK[1], c: SK[2] }));
   };
@@ -170,7 +170,7 @@ export function drawRunner(who, { mode = 'stand', frame = 0, belly = 0, mood = '
       for (let v = y + 3, i = 0; v <= hip[1]; v += 2, i += 1) { p.rect(cx - 3, v - 1, 7, 1, i ? deep : SK[0]); p.rect(cx - 2, v, 2, 1, GLOW); p.rect(cx + 1, v, 2, 1, GLOW); } p.rect(cx, y + 1, 1, hip[1] - y, deep); for (const s of [-1, 1]) { p.rect(cx + s * 4, y + 3, 1, hip[1] - y - 2, SK[1]); if (cut > 0.75) for (let i = 0; i < 2; i += 1) p.dot(cx + s * (B.waist + 0.6), y + 3 + i * 2, SK[1]); }
     } else {
       part(TANK[2], (q) => { for (let y = top; y < row(hem); y += 1) { const k = (y - top) / rows; const w = k < 0.4 ? mix(B.neck + 1.4, B.sh - 1.2, clamp((k - 0.12) / 0.28, 0, 1)) : half(k) + 0.2; q.rect(cx - w, y, w * 2 + 1, 1, TANK[0]); q.rect(cx + w - 1, y, 2, 1, TANK[1]); } q.rect(cx - B.neck + 0.6, top - 1, B.neck * 2 - 0.2, 2, SK[1]); q.rect(cx - 1, top + 1, 3, 1, SK[1]); });
-      for (const s of [-1, 1]) p.line(cx + s, chest + 1, cx + s * (pec - 0.6), chest, 1, TANK[2]); p.rect(cx, chest - 2, 1, 3, TANK[2]); p.rect(cx - 3, chest - 3, 2, 1, '#57546d'); p.rect(cx + 2, chest - 3, 2, 1, '#57546d');
+      if (g > 0.35) { for (const s of [-1, 1]) p.line(cx + s, chest + 1, cx + s * (pec - 0.6), chest, 1, TANK[2]); p.rect(cx, chest - 2, 1, 3, TANK[2]); } p.rect(cx - 3, chest - 3, 2, 1, '#57546d'); p.rect(cx + 2, chest - 3, 2, 1, '#57546d');
     }
     part(SHORTS[2], (q) => { q.rect(cx - B.hips, hip[1] + 1, B.hips * 2 + 1, 2, SHORTS[0]); q.rect(cx - B.hips, hip[1] + 1, B.hips * 2 + 1, 1, SHORTS[1]); }); for (let y = hip[1] + 2; y < hip[1] + 5; y += 1) for (let x = Math.round(cx - B.hips) + 1; x < cx + B.hips; x += 1) if ([SHORTS[2], SK[2]].some((c) => p.d[y * W + x] === ink(c))) { p.dot(x, y, SHORTS[0]); lines[y * W + x] = 0; } p.rect(cx, hip[1] + 3, 1, 3, SHORTS[2]);
     if (belly > 3) gut();

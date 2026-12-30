@@ -9,7 +9,7 @@ import { useApp } from './state.js';
 import { useMedia, useReduced, useTicker } from './motion.js';
 import { paint } from './Sprite.jsx';
 
-const LEGEND = [['slow', 'Slower', '←'], ['jump', 'Jump', '↑'], ['punch', 'Punch', 'Space'], ['fast', 'Faster', '→']];
+const LEGEND = [['slow', 'Slower', '←'], ['fast', 'Faster', '→'], ['jump', 'Jump', '↑'], ['punch', 'Punch', 'Space']];
 const KEYS = { ArrowLeft: 'slow', ArrowRight: 'fast', ArrowUp: 'jump', ' ': 'punch' };
 export const usePalette = () => (useMedia('(prefers-color-scheme: dark)') ? NIGHT : DAY);
 

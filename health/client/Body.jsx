@@ -19,7 +19,7 @@ export function Body() {
   return <><Crumb />
     <section className="me"><div className="me-art"><TrevSprite scale={5} then={then} mode="flex" label={`Trev ${then ? 'when he started tracking' : 'now'}, flexing`} /></div>
       <div className="me-copy"><h1>{weight ? U.fmtMass(weight, u, 0) : 'No recent weigh-in'}</h1><p>{then ? `Where it started, ${fmtDate(weights[0]?.date, { month: 'long', year: 'numeric' })}.` : b.month != null ? `${changeText(b.month, u)}.` : 'Average of the last 7 days.'}</p>
-        {words.fat && <dl className="build"><Meter label="Body fat" word={words.fat} value={`${made.bodyFat.toFixed(0)}%`} k={(made.bodyFat - 5) / 35} />{words.muscle && <Meter label="Muscle" word={words.muscle} value={made.lean ? U.fmtMass(made.lean, u, 0) : ''} k={(build.size - 16) / 10} good />}</dl>}
+        {words.fat && <dl className="build"><Meter label="Body fat" word={words.fat} value={`${made.bodyFat.toFixed(0)}%`} k={(made.bodyFat - 5) / 35} />{words.muscle && <Meter label="Muscle" word={words.muscle} value={made.lean ? U.fmtMass(made.lean, u, 0) : ''} k={(build.size - 19) / 8.5} good />}</dl>}
         {words.fat && <p className="muted small">That’s what he’s drawn from. Weight doesn’t count, so gaining muscle never makes him look fat.</p>}
         {b.start && <Segmented label="Which Trev" value={when} onChange={setWhen} options={[['then', 'Day one'], ['now', 'Now']]} />}</div></section>
     <Scale days={days} />

@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }) => { expect(problems).toEqual([]); expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0); });
 
-test('home is one page: poster, roast, what I did, what I look like', async ({ page }) => {
-  for (const h of ['What I did', 'What I look like']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
+test('home is one page: poster, roast, what I did, my body', async ({ page }) => {
+  for (const h of ['What I did', 'My body']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
   const line = page.locator('.coach .sr'); const go = page.getByRole('button', { name: 'Wise words from Coach' }); const told = new Set([await line.innerText()]);
   // The first press finishes the line he is on. The next one starts a new line.
   for (let i = 0; i < 10; i += 1) { await go.click(); if (told.has(await line.innerText())) await go.click(); told.add(await line.innerText()); }
