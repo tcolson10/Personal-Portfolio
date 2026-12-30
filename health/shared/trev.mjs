@@ -14,7 +14,7 @@ const BAND = ['#3d3b4f', '#292738', '#14101f'];
 export const TREV = { TANK: BAND, SHOES: ['#ffcb35', '#d3932a', '#f0a020', '#b0741f', '#8a5018'], SHORTS: ['#37a565', '#26794d', '#144a35'], SHORTS2: ['#277a4e', '#1c5c3e', '#103a2b'], HAIR: BROWN, style: 'mop', stache: true, beard: true, leg: 0, back: 0, thick: 0 };
 export const FRIENDS = [
   { name: 'LEXI', SHOES: ['#ff8fb8', '#cc6690', '#e86a9a', '#a84f76', '#7a3358'], TANK: ['#38b8b0', '#268a8c', '#17555f'], SHORTS: ['#4a4560', '#353147', '#1b1728'], SHORTS2: ['#353147', '#282438', '#15121f'], HAIR: BROWN, style: 'long', lashes: true, hem: 0.36, leg: -1, back: -1, thick: -0.8, ouch: 'RUDE!' },
-  { name: 'CODY', SHOES: ['#f3eefa', '#c2b9d2', '#cfc6de', '#a197b5', '#655c80'], TANK: ['#4a8fe0', '#3369b0', '#1d3d78'], SHORTS: ['#8b8fa8', '#6a6e88', '#3c3f56'], SHORTS2: ['#6a6e88', '#53566e', '#2f3145'], HAIR: BROWN, style: 'crop', stache: true, leg: -1, back: 0, thick: 0, ouch: 'BRO!' },
+  { name: 'CODY', SHOES: ['#f3eefa', '#c2b9d2', '#cfc6de', '#a197b5', '#655c80'], TANK: ['#4a8fe0', '#3369b0', '#1d3d78'], SHORTS: ['#8b8fa8', '#6a6e88', '#3c3f56'], SHORTS2: ['#6a6e88', '#53566e', '#2f3145'], HAIR: BROWN, style: 'crop', stache: true, leg: -1, back: 0, thick: -1, ouch: 'BRO!' },
   { name: 'COLSBAG', SHOES: ['#ff8a4a', '#cc6433', '#e56a2c', '#a54c24', '#7a3318'], TANK: ['#e0564a', '#b03a3c', '#6e2029'], SHORTS: ['#3f4568', '#2d3250', '#171a30'], SHORTS2: ['#2d3250', '#222640', '#121428'], HAIR: BLACK, style: 'spike', leg: 2, back: 2, thick: 1.6, ouch: 'DUDE!' },
 ];
 /** Coach, out for a run. Do not punch Coach. */
