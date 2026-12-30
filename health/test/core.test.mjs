@@ -136,13 +136,13 @@ test('game: half the time the aliens keep him, in jars', () => {
   const ends = { lab: 0, chop: 0 }; for (let i = 0; i < 10; i += 1) { const g = due('alien'); while (!g.scene) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } g.random = () => (i + 0.5) / 10; play(g, 6); ends[g.scene.kind] += 1; } assert.deepEqual(ends, { lab: 5, chop: 5 });
   const g = G.newGame(40, () => 0.99); g.scene = { kind: 'chop', t: 0 }; film(g, 3); G.jump(g); G.punch(g); assert.equal(g.scene.kind, 'chop', 'no way off this table either'); assert.ok(film(g, 13).includes('chopped')); assert.equal(g.scene.kind, 'over'); assert.equal(g.scene.by, 'aliens'); film(g, 3); G.jump(g); assert.equal(g.scene, null);
 });
-test('game: Bigfoot’s planted foot stays put, he comes about every eighty-five seconds and aliens every two minutes, never on top of each other', () => {
+test('game: Bigfoot’s planted foot stays put, he comes about every seventy-five seconds and aliens every hundred, never on top of each other', () => {
   // Find the lowest foot pixels frame to frame while he walks: on the ground they must not slide.
   const feet = (x) => { const p = new Pixels(200, 110); stampBigfoot(p, x, 100, { step: bigStep(x) }); const row = 98 * 200; const xs = []; for (let i = 0; i < 200; i += 1) if (p.d[row + i]) xs.push(i); return xs; };
   for (let x = 60; x < 112; x += 1) { const next = new Set(feet(x + 1).flatMap((v) => [v - 1, v, v + 1])); const now = feet(x); assert.ok(now.length, `floating at ${x}`); assert.ok(now.filter((v) => next.has(v)).length >= Math.min(4, now.length), `sliding at ${x}`); }
   let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const seen = { alien: 0, bigfoot: 0 }; let minutes = 0; let first = 0;
-  for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; let last = -99; play(g, 1200, () => { const o = g.guest; if (o && o !== was && o.kind !== 'coach') { seen[o.kind] += 1; assert.ok(g.time - last >= 32, `only ${g.time - last}s apart`); last = g.time; } was = o; if (g.time < 60) first = Math.max(first, o?.kind === 'alien' ? 1 : 0); }); assert.ok(first, 'an alien in the first minute'); first = 0; minutes += 20; }
-  const every = { alien: minutes / seen.alien, bigfoot: minutes / seen.bigfoot }; assert.ok(Math.abs(every.bigfoot - 1.45) < 0.3 && Math.abs(every.alien - 1.83) < 0.4, JSON.stringify(every));
+  for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; let last = -99; play(g, 1200, () => { const o = g.guest; if (o && o !== was && o.kind !== 'coach') { seen[o.kind] += 1; assert.ok(g.time - last >= 27, `only ${g.time - last}s apart`); last = g.time; } was = o; if (g.time < 60) first = Math.max(first, o?.kind === 'alien' ? 1 : 0); }); assert.ok(first, 'an alien in the first minute'); first = 0; minutes += 20; }
+  const every = { alien: minutes / seen.alien, bigfoot: minutes / seen.bigfoot }; assert.ok(Math.abs(every.bigfoot - 1.27) < 0.25 && Math.abs(every.alien - 1.58) < 0.3, JSON.stringify(every));
 });
 test('game: Bigfoot comes back fifteen seconds later, and it ends the game', () => {
   let g = due('bigfoot'); let t = 0; while (!g.grudge && t < 30) { if (g.guest && g.guest.x < 172) G.punch(g); play(g, 0.05); t += 0.05; } assert.ok(g.grudge > 0 && !g.scene); const hit = g.time; while (!g.scene && g.time - hit < 40) play(g, 0.1); t = g.time - hit; assert.equal(g.scene.kind, 'grab'); assert.ok(Math.abs(t - 15) < 0.4, `he came back after ${t}`); const seen = film(g, 19); assert.ok(seen.includes('eaten')); assert.equal(g.scene.kind, 'over'); G.jump(g); assert.equal(g.scene, null); assert.equal(g.x, 40); assert.equal(g.grudge, 0);
@@ -151,8 +151,8 @@ test('game: Bigfoot comes back fifteen seconds later, and it ends the game', () 
 test('game: punch Coach and he catches up, and the black eyes last a while', () => {
   const g = meet('coach'); assert.equal(g.scene?.kind || (g.bruised ? 'after' : g.payback ? 'soon' : ''), 'after'); const h = G.newGame(PLACES.findIndex((v) => v.guest === 'coach') * PLACE_LENGTH, () => 0); let t = 0; while (h.scene?.kind !== 'beat' && t < 30) { if (h.guest && h.guest.x < 172 && !h.guest.mad) G.punch(h); film(h, 0.05); t += 0.05; } assert.equal(h.scene.kind, 'beat'); assert.ok(film(h, 7).includes('beaten')); assert.ok(h.bruised > 20); play(h, 26); assert.equal(h.bruised, 0);
 });
-test('game: strangers are rare, and snack after snack shows on him', () => {
-  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) met += 1; was = g.guest; }); } assert.ok(met >= 3 && met <= 24, `${met} in six trips`);
+test('game: strangers never crowd the road, and snack after snack shows on him', () => {
+  let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; play(g, 134, () => { if (g.guest && g.guest !== was) met += 1; was = g.guest; }); } assert.ok(met >= 3 && met <= 32, `${met} in six trips`);
   const g = G.newGame(40, () => 0.99); film(g, 1); let top = 0; play(g, 60, () => { if (g.snack && g.snack.x < 158) G.jump(g); top = Math.max(top, g.fat); }); assert.ok(top > 5, `${top}`); film(g, 3); const caught = g.row; assert.ok(caught > 4); play(g, 20); assert.equal(g.row, 0, 'a miss breaks the run'); 
 });
 test('records: Strava’s best inside a run wins, a whole run of that length counts, and the rest stay empty', () => {
@@ -180,10 +180,10 @@ test('moon: real full moons, and only at night in Ogden', () => {
   assert.ok(wolfNight(Date.parse('2026-03-03T06:00:00Z'))); assert.ok(!wolfNight(Date.parse('2026-03-03T20:00:00Z')), 'daytime'); assert.ok(!wolfNight(Date.parse('2026-03-12T06:00:00Z')));
 });
 const egg = (kind, w = 280) => { const g = G.newGame(700, () => 0.99); Object.assign(g, { played: true, next: 99, meet: 99, ghost: '7:45 PACE' }); E.hatch(g, kind, w); return g; };
-test('eggs: one every fifty seconds or so, in turn, never the same twice', () => {
+test('eggs: one every forty-five seconds or so, in turn, never the same twice', () => {
   let n = 11; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const met = []; let turn = 0; let time = 0;
   for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); g.turn = turn; g.played = true; let was = null; play(g, 600, () => { if (g.egg && g.egg !== was && g.egg.kind !== 'ghost') met.push(g.egg.kind); was = g.egg; }); turn = g.turn; time += g.time; }
-  met.forEach((k, i) => assert.equal(k, E.TURNS[i % 4])); const gap = time / met.length; assert.ok(gap > 40 && gap < 65, `one every ${gap} seconds`);
+  met.forEach((k, i) => assert.equal(k, E.TURNS[i % 4])); const gap = time / met.length; assert.ok(gap > 35 && gap < 55, `one every ${gap} seconds`);
 });
 test('game: three minutes is enough to meet a good mix, and nobody is left out', () => {
   let n = 5; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const met = {}; let kinds = 0; const games = 24;
