@@ -5,7 +5,7 @@ import { COW, cowInk, EDGE } from './paintbox.mjs';
 import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
-/** Seconds each scene runs. Space is measured by distance instead: half a minute at a jog, less if he hurries. */
+/** Seconds each scene runs. Space is measured by distance instead: ten seconds at a jog, less if he hurries. */
 export const LENGTH = { abduct: 5.4, lab: 16, space: 10, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 4.2, contest: 10.4, potty: 5.4 };
 
 // ---- The strangers ---------------------------------------------------------
