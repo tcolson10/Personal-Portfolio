@@ -5,7 +5,7 @@ import { wolfNight } from '../shared/moon.mjs';
 import { records } from '../shared/analytics.mjs';
 import * as U from '../shared/units.mjs';
 import { buildWorld, DAY, NIGHT } from '../shared/world.mjs';
-import { useApp } from './state.js';
+import { store, stored, useApp } from './state.js';
 import { useMedia, useReduced, useTicker } from './motion.js';
 import { paint } from './Sprite.jsx';
 
@@ -19,10 +19,11 @@ function useWolf() { const look = () => wolfNight(Date.now()) || new URLSearchPa
 /** The game. Click it, then use the keys; or use the buttons under it. `hit` counts the times Coach has landed one. */
 export function World({ hit = 0, done = false, onEvent, children }) {
   const { body, data, prefs } = useApp(); const reduced = useReduced(); const wolf = useWolf(); const own = usePalette(); const P = wolf ? NIGHT : own; const k5 = useMemo(() => records(data.runs).find((r) => r.key === 'k5'), [data.runs]); const world = useMemo(() => buildWorld(P), [P]); const { belly, muscle, cut } = T.build(body.metrics); const live = !reduced && !done;
-  const ref = useRef(null); const field = useRef(null); const g = useRef(null); const hits = useRef(hit); if (!g.current) g.current = G.newGame(); const [score, setScore] = useState({ snack: 0, punch: 0 }); const [scene, setScene] = useState(null); const [playing, setPlaying] = useState(false);
+  const ref = useRef(null); const field = useRef(null); const g = useRef(null); const hits = useRef(hit); const turn = useRef(null); if (!g.current) { g.current = G.newGame(); g.current.turn = Number(stored('turn', 0)) || 0; } const [score, setScore] = useState({ snack: 0, punch: 0 }); const [scene, setScene] = useState(null); const [playing, setPlaying] = useState(false);
   const step = (dt) => {
     const el = ref.current; if (!el) return; const c = g.current; const scale = el.clientHeight < 340 ? 2 : el.clientWidth < 600 ? 3 : 4; const w = Math.ceil(el.clientWidth / scale); const h = Math.ceil(el.clientHeight / scale); if (hit !== hits.current) { hits.current = hit; c.sad = 2.4; } c.wolf = wolf; c.ghost = k5?.run ? `${U.fmtPace(k5.seconds / k5.meters, prefs.units, false)} PACE` : data.guest ? 'FAST TREV' : null;
     G.tick(c, dt, w, { done, still: reduced }); for (const e of c.events.splice(0)) { if (e === 'snack' || e === 'punch') setScore((s) => ({ ...s, [e]: s[e] + 1 })); if (e === 'restart') setScore({ snack: 0, punch: 0 }); else if (c.played) onEvent?.(e); }
+    if (c.turn !== turn.current) { turn.current = c.turn; store('turn', c.turn); }
     const now = c.scene?.by || c.scene?.kind || null; if (now !== scene) setScene(now); if (c.played !== playing) setPlaying(c.played); paint(el, G.drawGame(c, world, w, h, { done, belly, muscle, cut }));
   };
   useTicker(ref, step, !reduced); useEffect(() => { step(0); });

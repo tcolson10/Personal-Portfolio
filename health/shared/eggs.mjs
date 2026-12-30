@@ -5,7 +5,8 @@ import { EDGE, write } from './paintbox.mjs';
 import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
-const COLSBAG = T.FRIENDS.find((f) => f.name === 'COLSBAG'); const KINDS = ['raccoon', 'moose', 'skunk', 'contest', 'ghost'];
+const COLSBAG = T.FRIENDS.find((f) => f.name === 'COLSBAG'); /** They take turns, two minutes apart, so nobody ever comes twice in a row. */
+export const TURNS = ['moose', 'skunk', 'raccoon', 'contest']; export const EVERY = 120;
 const BLOCK = 60; const WAIT = 5; const BITE = [1.8, 7.8]; const HIS = 16; export const STINK = 20; const HOLD = 15;
 
 // ---- The cast ---------------------------------------------------------------
@@ -43,10 +44,11 @@ const DOG = ['..rrrrrr..', '.brrrrrrb.', 'bbyyryyrbb', '.bbbbbbbb.']; const DOGS
 export function haunt(p, q, x, y, time) { const pale = ['#33478c', '#6f8fd6', '#a9c8ff', '#eaf3ff'].map(ink); const dark = ink(EDGE); for (let j = 0; j < q.h; j += 1) for (let i = 0; i < q.w; i += 1) { const v = q.d[j * q.w + i]; if (!v || (j > 30 && (i + j * 2 + Math.floor(time * 6)) % (j > 46 ? 3 : 5) === 0)) continue; const lum = (v & 255) * 0.3 + ((v >> 8) & 255) * 0.6 + ((v >> 16) & 255) * 0.1; const [a, b] = [Math.round(x + i + Math.sin(time * 5 + j * 0.2) * (j > 46 ? 1.4 : 0)), Math.round(y + j)]; if (a >= 0 && a < p.w && b >= 0 && b < p.h) p.d[b * p.w + a] = v === dark ? pale[0] : pale[lum > 180 ? 3 : lum > 110 ? 2 : lum > 60 ? 1 : 0]; } }
 
 // ---- What they do -----------------------------------------------------------
-/** Goes through all of them in a shuffled order before any comes back. */
+/** Whoever is due on this quiet stretch, if anybody. The ghost comes and goes as he likes. */
 export function nextEgg(g) {
-  const can = (k) => (k !== 'ghost' || g.ghost) && (k !== 'contest' || g.played); if (!g.bag.some(can)) { g.bag = [...KINDS]; for (let i = g.bag.length - 1; i > 0; i -= 1) { const j = Math.min(i, Math.floor(g.random() * (i + 1))); [g.bag[i], g.bag[j]] = [g.bag[j], g.bag[i]]; } }
-  const k = g.bag.findIndex(can); return g.bag.splice(k, 1)[0];
+  const kind = TURNS[g.turn % TURNS.length];
+  if (g.time >= g.due && (kind !== 'contest' || g.played)) { g.turn += 1; g.due = Math.max(g.due + EVERY, g.time + EVERY * 0.75); return kind; }
+  return g.ghost && g.random() < 0.14 ? 'ghost' : null;
 }
 export function hatch(g, kind, w) { g.egg = { kind, t: 0, step: 0, x: kind === 'ghost' ? -30 : kind === 'raccoon' ? -20 : w + 44 }; if (kind === 'raccoon') { g.snack = null; g.egg.loot = SNACKS[g.seen % SNACKS.length]; g.egg.bait = w + 6; g.seen += 1; } }
 /** True while the moose is making its point. */

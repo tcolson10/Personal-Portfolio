@@ -176,7 +176,11 @@ test('moon: real full moons, and only at night in Ogden', () => {
   assert.ok(wolfNight(Date.parse('2026-03-03T06:00:00Z'))); assert.ok(!wolfNight(Date.parse('2026-03-03T20:00:00Z')), 'daytime'); assert.ok(!wolfNight(Date.parse('2026-03-12T06:00:00Z')));
 });
 const egg = (kind, w = 280) => { const g = G.newGame(700, () => 0.99); Object.assign(g, { played: true, next: 99, meet: 99, ghost: '7:45 PACE' }); E.hatch(g, kind, w); return g; };
-test('eggs: animals and hot dogs are a rare treat', () => { let n = 11; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; let met = 0; for (let i = 0; i < 12; i += 1) { const g = G.newGame(40, roll); g.played = true; let was = null; play(g, 134, () => { if (g.egg && g.egg !== was) met += 1; was = g.egg; }); } assert.ok(met >= 3 && met <= 30, `${met} in twelve trips`); });
+test('eggs: one every two minutes, in turn, never the same twice', () => {
+  let n = 11; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const met = []; let turn = 0; let time = 0;
+  for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); g.turn = turn; g.played = true; let was = null; play(g, 600, () => { if (g.egg && g.egg !== was && g.egg.kind !== 'ghost') met.push(g.egg.kind); was = g.egg; }); turn = g.turn; time += g.time; }
+  met.forEach((k, i) => assert.equal(k, E.TURNS[i % 4])); const gap = time / met.length; assert.ok(gap > 105 && gap < 160, `one every ${gap} seconds`);
+});
 test('eggs: wait for the moose or lose, chase the raccoon, jump the skunk', () => {
   const calm = egg('moose'); assert.ok(film(calm, 14).includes('moose')); assert.equal(calm.egg, null); assert.equal(calm.scene, null);
   const rude = egg('moose'); const seen = []; for (let i = 0; i < 90; i += 1) { if (rude.egg?.halt) G.punch(rude); seen.push(...film(rude, 0.1)); } assert.ok(seen.includes('moosed')); assert.equal(rude.scene.kind, 'over'); assert.equal(rude.scene.by, 'moose'); G.jump(rude); assert.equal(rude.scene, null); assert.equal(rude.ghost, '7:45 PACE');
