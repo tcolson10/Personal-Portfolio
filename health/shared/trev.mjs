@@ -79,7 +79,7 @@ function footAt(phase) { const q = (((phase % 1) + 1) % 1) * 8; const i = Math.f
 
 /**
  * mode: run, stand, flex, jump. `frame` steps the drawing. mood: '', happy, smile, sad, dizzy.
- * `lose` leaves parts off: n and f for the near and far arm, h for the head. Stuffing shows.
+ * `lose` leaves parts off: n and f for the near and far arm, h for the head. What's left is a red stump with the bone showing.
  * A jump is posed by `air`, 0 at take-off to 1 at landing. `squash` (0 to 1) is the landing.
  */
 let him = { wolf: false, muscle: 0.2, cut: 0.2 };
@@ -218,7 +218,7 @@ for (let i = 0; i <= 7; i += 1) { // one lock at a time, each its own length
     if (wolf) for (const [i, k] of [[3, 0], [13, 1]]) part(FUR[2], (q) => { for (let j = 0; j < 7; j += 1) q.rect(x + i + 2 - j * 0.4, y - 4 + j, 1 + j * 0.8, 1, k ? FUR[0] : FUR[1]); q.rect(x + i + 2, y, 2, 3, '#c98a7a'); });
   };
   if (only === 'head') head(); else {
-    const tuft = (x, y) => part('#b9a98a', (q) => { q.oval(x, y, 2, 2, '#fff6ea'); q.dot(x + 2, y - 2, '#ffffff'); q.dot(x - 2, y - 1, '#e9dfd0'); });
+    const tuft = (x, y) => part('#5c0713', (q) => { q.oval(x, y, 3, 2, '#d3122b'); q.rect(x - 1, y - 1, 2, 2, '#fff1dc'); q.dot(x - 3, y + 3, '#a80d22'); q.rect(x + 2, y + 2, 1, 5, '#d3122b'); q.rect(x - 1, y + 2, 1, 7, '#a80d22'); });
     if (flex) { stance(1); stance(-1); curl(1); curl(-1); front(); head(); } else {
     if (!lose.includes('f')) arm(true); leg(true); leg(false); torso(); if (lose.includes('f')) tuft(neck[0] + 5, neck[1] + 4); if (lose.includes('h')) tuft(neck[0], neck[1] - 3); else head(); if (lose.includes('n')) tuft(neck[0] - 4, neck[1] + 4); else arm(false); }
   }
@@ -228,7 +228,7 @@ for (let i = 0; i <= 7; i += 1) { // one lock at a time, each its own length
 /** Flat on their back, seeing stars. `floor` is the row that rests on the road. */
 export function drawFallen(who, pose = {}) { const p = turned(drawRunner(who, { mode: 'jump', air: 0.5, mood: 'dizzy', ...pose })); let floor = 0; p.d.forEach((v, i) => { if (v) floor = Math.floor(i / p.w); }); return { p, floor }; }
 /** One of his arms, by itself. */
-export function drawArm(watch) { const p = new Pixels(20, 11); p.oval(2, 5, 1, 2, '#fff6ea'); p.limb(5, 5, 11, 6, 2.6, 2.2, SKIN[0], SKIN[1]); p.limb(11, 6, 15, 4, 2, 1.4, SKIN[0], SKIN[1]); if (watch) { p.rect(12, 3, 2, 4, BAND[1]); p.dot(12, 4, '#7ff0cf'); } p.art(FIST, 14, 2, { a: SKIN[0], b: SKIN[1], c: SKIN[2] }); return p.edge(EDGE); }
+export function drawArm(watch) { const p = new Pixels(20, 11); p.oval(3, 5, 2, 3, '#d3122b'); p.rect(0, 4, 3, 2, '#fff1dc'); p.limb(5, 5, 11, 6, 2.6, 2.2, SKIN[0], SKIN[1]); p.limb(11, 6, 15, 4, 2, 1.4, SKIN[0], SKIN[1]); p.rect(4, 3, 2, 5, '#d3122b'); p.rect(6, 6, 3, 2, '#a80d22'); if (watch) { p.rect(12, 3, 2, 4, BAND[1]); p.dot(12, 4, '#7ff0cf'); } p.art(FIST, 14, 2, { a: SKIN[0], b: SKIN[1], c: SKIN[2] }); return p.edge(EDGE); }
 /** The logo: his head and nothing else. `tile` puts a plain colour behind it, for phones that fill see-through icons with black. */
 export function drawLogo({ tile = null } = {}) {
   const head = drawRunner(TREV, { only: 'head' }); let [l, r, t, b] = [W, 0, H, 0]; head.d.forEach((v, i) => { if (!v) return; const x = i % W; const y = Math.floor(i / W); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); });
