@@ -31,8 +31,8 @@ export function World({ hit = 0, done = false, onEvent, children }) {
   const key = (on) => (e) => { const what = KEYS[e.key]; if (!what || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); if (!e.repeat) act(what, on); };
   const press = (what) => ({
     // The mouse leaves the keyboard with the game, so the keys go on working after a button is clicked.
-    onMouseDown: (e) => e.preventDefault(), onPointerDown: (e) => { if (e.button) return; field.current.focus({ preventScroll: true }); act(what); }, onPointerUp: () => act(what, false), onPointerCancel: () => act(what, false), onPointerLeave: () => act(what, false), onContextMenu: (e) => e.preventDefault(),
-    onClick: (e) => { if (!e.detail) { act(what); act(what, false); } },
+    onMouseDown: (e) => e.preventDefault(), onPointerDown: (e) => { if (e.button) return; field.current.focus({ preventScroll: true }); e.currentTarget.setPointerCapture?.(e.pointerId); act(what); }, onPointerUp: () => act(what, false), onPointerCancel: () => act(what, false), onLostPointerCapture: () => act(what, false), onContextMenu: (e) => e.preventDefault(),
+    onClick: (e) => { if (!e.detail) { act(what); setTimeout(() => act(what, false), 700); } },
   });
   const { snack, punch } = score;
   return <div className="game">

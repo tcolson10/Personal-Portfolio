@@ -113,7 +113,7 @@ test('every sprite draws inside its frame, and the belly follows the numbers', (
 const play = (g, seconds, each = () => {}) => { const seen = []; for (let t = 0; t < seconds; t += 1 / 60) { each(g); G.tick(g, 1 / 60, 280); seen.push(...g.events.splice(0)); } return seen; };
 test('game: holding a key changes speed, and letting go returns to a jog', () => {
   const far = (way) => { const g = G.newGame(40, () => 0.99); if (way) G.hold(g, way, true); const from = g.x; play(g, 4); return g.x - from; }; const jog = far(); assert.ok(far('fast') > jog * 1.5); assert.ok(far('slow') < jog * 0.6);
-  const g = G.newGame(40, () => 0.99); G.hold(g, 'fast', true); play(g, 2); assert.ok(g.pace > 1.6); G.hold(g, 'fast', false); play(g, 2); assert.ok(Math.abs(g.pace - 1) < 0.02);
+  const g = G.newGame(40, () => 0.99); G.hold(g, 'fast', true); play(g, 2); assert.ok(g.pace > 1.6); G.hold(g, 'fast', false); play(g, 0.4); assert.ok(g.pace < 1.05, 'slows the moment he lets go'); const tap = G.newGame(40, () => 0.99); G.hold(tap, 'fast', true); play(tap, 0.05); G.hold(tap, 'fast', false); play(tap, 0.3); assert.ok(tap.pace < 1.05, 'a tap is only a tap'); G.hold(tap, 'slow', true); G.hold(tap, 'fast', true); play(tap, 1); assert.ok(tap.pace > 1.5); G.hold(tap, 'fast', false); play(tap, 1); assert.ok(tap.pace < 0.7);
 });
 test('game: a punch flattens a friend in reach and nobody else', () => {
   const g = G.newGame(40, () => 0.99); G.punch(g); assert.deepEqual(play(g, 1), [], 'nobody there'); const seen = play(g, 30, () => { if (g.friend && !g.friend.fell && !g.friend.cross && Math.abs(g.friend.x - 140 - 18) < 10) G.punch(g); }); assert.ok(seen.filter((e) => e === 'punch').length >= 2);
@@ -130,9 +130,9 @@ test('every place paints the whole screen, day and night, and every sign and nam
 });
 const meet = (kind) => { const g = G.newGame(PLACES.findIndex((v) => v.guest === kind) * PLACE_LENGTH, () => 0); play(g, 20, () => { if (g.guest && g.guest.x < 172 && !g.scene && !g.guest.mad) G.punch(g); }); return g; };
 const world = buildWorld(NIGHT); const film = (g, seconds) => play(g, seconds, () => { if (Math.floor(g.time * 60) % 6 === 0) for (const [w, h] of [[280, 123], [119, 171]]) assert.ok(G.drawGame(g, world, w, h).d.every(Boolean), `hole in ${g.scene?.kind}`); });
-test('game: punching an alien means tests on the ship, half a minute in space, then home', () => {
+test('game: punching an alien means tests on the ship, ten seconds in space, then home', () => {
   const g = G.newGame(PLACES.findIndex((v) => v.guest === 'alien') * PLACE_LENGTH, () => 0); let took = 0; for (let i = 0; i < 60 * 20 && !g.scene; i += 1) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } assert.equal(g.scene.kind, 'abduct'); const from = g.x; film(g, 6); assert.equal(g.scene.kind, 'lab'); G.jump(g); G.punch(g); assert.equal(g.scene.kind, 'lab', 'no way off the table'); assert.ok(film(g, 16).includes('tested')); assert.equal(g.scene.kind, 'space');
-  while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 20 && took < 33, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
+  while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 7 && took < 10.2, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
 });
 test('game: Bigfoot’s planted foot stays put, and aliens turn up more than he does', () => {
   // Find the lowest foot pixels frame to frame while he walks: on the ground they must not slide.

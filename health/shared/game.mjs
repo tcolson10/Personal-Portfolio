@@ -6,19 +6,19 @@ import { drawName, drawVerge, drawWorld, finishAt, guestAt, quietAt, SNACKS } fr
 import { drawAlien, bigStep, drawCave, drawEscape, drawLab, drawSpace, drawTaking, LENGTH, newSpace, stampBigfoot, thrust, tickSpace } from './scenes.mjs';
 import * as E from './eggs.mjs';
 
-const SPEED = 68; const ODDS = 0.5; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const BURST = 0.9; const GRUDGE = 30; const PAYBACK = 3.2; const RARE = { alien: 0.6, bigfoot: 0.3, coach: 0.3 }; const BRUISED = 25;
+const SPEED = 68; const ODDS = 0.5; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 30; const PAYBACK = 3.2; const RARE = { alien: 0.6, bigfoot: 0.3, coach: 0.3 }; const BRUISED = 25;
 const EDGE = '#1c1230'; const PARTY = ['#ffcf3f', '#ff7bac', '#7ff0cf', '#ffffff', '#e8413c', '#3f8fc4'];
 
 /** `random` decides who turns up. Most places, nobody does. */
-export function newGame(x = 40, random = Math.random) { return { random, x, egg: null, quiet: null, bag: [], stink: 0, tacos: 0, gotta: null, oops: 0, ghost: null, wolf: false, howl: 0, feared: false, keys: [], fat: 0, slim: 0, row: 0, warn: 0, shake: 0, payback: 0, bruised: 0, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, party: [], happy: 0, sad: 0, guest: null, spot: null, grudge: 0, scene: null, held: {}, until: {}, played: false, events: [] }; }
+export function newGame(x = 40, random = Math.random) { return { random, x, egg: null, quiet: null, bag: [], stink: 0, tacos: 0, gotta: null, oops: 0, ghost: null, wolf: false, howl: 0, feared: false, keys: [], fat: 0, slim: 0, row: 0, warn: 0, shake: 0, payback: 0, bruised: 0, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, party: [], happy: 0, sad: 0, guest: null, spot: null, grudge: 0, scene: null, held: {}, last: null, played: false, events: [] }; }
 const again = (g) => { if (g.scene.kind === 'over' && g.scene.t > 0.8) { Object.assign(g, newGame(40, g.random), { played: true, ghost: g.ghost, wolf: g.wolf, bag: g.bag }); g.events.push('restart'); } };
 /** Whatever he has him by, there is one way out of the cave. It's painted on the wall. */
 function fight(g, what) { if (g.scene?.kind !== 'cave' || g.scene.t > 9) return; g.keys = [...g.keys, what].slice(-5); if (g.keys.join(' ') === COMBO) { g.keys = []; start(g, 'escape'); g.events.push('escaped'); } }
 const busy = (g, what) => { const k = g.scene.kind; if (k === 'lab') g.scene.wiggle = 0.5; else if (k === 'contest') E.bite(g); else if (k === 'cave') fight(g, what); else again(g); };
 export function jump(g) { g.played = true; if (g.scene) { if (g.scene.kind === 'space') thrust(g.scene); else busy(g, 'jump'); return; } if (!g.air) { g.air = 0.001; g.land = 0; g.kick = true; } }
 export function punch(g) { g.played = true; if (g.scene && g.scene.kind !== 'space') { busy(g, 'punch'); return; } if (!g.punch) { g.punch = 0.001; g.hit = false; } }
-/** `way` is 'fast' or 'slow'. Letting go still finishes a short burst, so a tap does something. */
-export function hold(g, way, on) { if (on) { g.played = true; if (g.scene) fight(g, way); g.until[way] = g.time + BURST; g.until[way === 'fast' ? 'slow' : 'fast'] = 0; } g.held[way] = on; }
+/** `way` is 'fast' or 'slow', and lasts exactly as long as it is held. With both down, the newer one wins. */
+export function hold(g, way, on) { if (on) { g.played = true; if (g.scene) fight(g, way); g.last = way; } g.held[way] = on; }
 export const letGo = (g) => { g.held = {}; };
 
 /** Two snacks without a miss and it starts to show. */
@@ -27,7 +27,7 @@ function start(g, kind, more = {}) { g.scene = kind === 'space' ? { ...newSpace(
 /** The road is behind him for these. Each one leads to the next. */
 function tickScene(g, dt, w, mid, want) {
   const s = g.scene; s.t += dt; if (s.wiggle) s.wiggle = Math.max(0, s.wiggle - dt); const slow = s.kind === 'space' ? want : (s.kind === 'grab' || s.kind === 'beat') && s.t < 1 ? 1 : 0; g.pace += (slow - g.pace) * Math.min(1, dt * 7); const v = SPEED * g.pace;
-  if (s.kind === 'space') { if (g.punch) { g.punch += dt; if (g.punch > PUNCH) g.punch = 0; } for (const e of tickSpace(s, dt, v, w, mid, g.punch > 0)) { if (e === 'bonk') g.sad = 0.8; else g.happy = 0.9; if (e === 'snack') eat(g); } if (s.far >= s.goal) start(g, 'back'); return; }
+  if (s.kind === 'space') { if (g.punch) { g.punch += dt; if (g.punch > PUNCH) g.punch = 0; } for (const e of tickSpace(s, dt, v, w, mid, g.punch > 0)) { if (e === 'bonk') g.sad = 0.8; else g.happy = 0.9; if (e === 'snack') eat(g); } if (s.far >= s.goal || s.t >= LENGTH.space) start(g, 'back'); return; }
   if (s.kind === 'over') return; g.x += v * dt; g.run += (dt * v * T.FRAMES) / T.STRIDE; if (s.t < LENGTH[s.kind]) return;
   if (s.kind === 'abduct') start(g, 'lab'); else if (s.kind === 'lab') { g.events.push('tested'); start(g, 'space'); g.pace = 1; } else if (s.kind === 'grab') start(g, 'cave'); else if (s.kind === 'cave') { start(g, 'over'); g.events.push('eaten'); } else if (s.kind === 'moosed') { const { ax } = s; start(g, 'over', { by: 'moose', ax }); g.events.push('moosed'); } else { const said = { beat: 'beaten', back: 'back', potty: 'relief', contest: E.won(s) ? 'ate' : 'outate' }[s.kind]; if (said) g.events.push(said); if (s.kind === 'beat') g.bruised = BRUISED; if (s.kind === 'potty') g.fat = Math.max(0, g.fat - 6); if (s.kind === 'escape') { g.grudge = 0; g.feared = true; } g.scene = null; g.run = 0; g.meet = g.time + 3; g.next = g.time + 4; }
 }
@@ -38,8 +38,8 @@ const burn = (g, dt) => { const was = g.fat; g.fat = Math.max(0, was - dt * 0.14
 /** Moves everything on by `dt` seconds, on a screen `w` wide. What happened is added to `g.events`. */
 export function tick(g, dt, w, { done = false, still = false } = {}) {
   const mid = middle(w); g.time += dt; g.sad = Math.max(0, g.sad - dt); g.happy = Math.max(0, g.happy - dt); g.warn = Math.max(0, g.warn - dt); g.shake = Math.max(0, g.shake - dt); burn(g, dt); g.bruised = Math.max(0, g.bruised - dt); g.stink = Math.max(0, g.stink - dt); g.oops = Math.max(0, g.oops - dt); if (g.wolf) { g.howl += dt; if (g.howl > 14) { g.howl = 0; g.events.push('howl'); } }
-  const on = (way) => g.held[way] || g.until[way] > g.time; const want = done || E.stuck(g) ? 0 : (g.scene ? 1 : (g.sad ? 0.62 : 1) * (g.bruised ? 0.85 : 1) * (1 - g.fat * 0.02)) * (on('fast') ? FAST : on('slow') ? SLOW : 1); if (g.scene) { tickScene(g, dt, w, mid, want); return; }
-  g.pace = done ? 0 : g.pace + (want - g.pace) * Math.min(1, dt * 7); const v = SPEED * g.pace; g.x += dt * v;
+  const on = (way) => g.held[way] && (g.last === way || !g.held[g.last]); const want = done || E.stuck(g) ? 0 : (g.scene ? 1 : (g.sad ? 0.62 : 1) * (g.bruised ? 0.85 : 1) * (1 - g.fat * 0.02)) * (on('fast') ? FAST : on('slow') ? SLOW : 1); if (g.scene) { tickScene(g, dt, w, mid, want); return; }
+  g.pace = done ? 0 : g.pace + (want - g.pace) * Math.min(1, dt * 10); const v = SPEED * g.pace; g.x += dt * v;
   const puff = (x, n, wide) => { for (let i = 0; i < n; i += 1) { const s = n > 2 ? i / (n - 1) - 0.5 : 0; g.dust.push({ x: x + (n > 2 ? s * wide : i * 3), vx: n > 2 ? s * 60 : -8 - i * 9, y: 0, vy: 9 + ((i * 7) % 5) * 3, age: 0, r: n > 2 ? 1.6 + (i % 2) * 0.8 : 1.7 }); } };
   // The road moves his feet: one stride of drawings per stride of ground, so nothing slides.
   if (!g.air) g.run += (dt * v * T.FRAMES) / T.STRIDE; const frame = Math.floor(g.run) % T.FRAMES;

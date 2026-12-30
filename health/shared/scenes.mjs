@@ -6,7 +6,7 @@ import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
 /** Seconds each scene runs. Space is measured by distance instead: half a minute at a jog, less if he hurries. */
-export const LENGTH = { abduct: 5.4, lab: 16, space: 30, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 4.2, contest: 10.4, potty: 5.4 };
+export const LENGTH = { abduct: 5.4, lab: 16, space: 10, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 4.2, contest: 10.4, potty: 5.4 };
 
 // ---- The strangers ---------------------------------------------------------
 const BW = 92; const BH = 84;
@@ -110,12 +110,12 @@ export function drawLab(g, w, h, { belly }) {
 }
 
 // ---- Space -----------------------------------------------------------------
-export function newSpace() { return { kind: 'space', t: 0, far: 0, u: 0.5, vu: 0, things: [], next: 1.2, n: 0, rnd: noise(77) }; }
+export function newSpace() { return { kind: 'space', t: 0, far: 0, u: 0.5, vu: 0, things: [], next: 0.3, n: 0, rnd: noise(77) }; }
 export function thrust(s) { s.vu = -0.85; s.puff = 0.35; }
 /** `v` is his speed in pixels a second. Returns what he ran into. */
 export function tickSpace(s, dt, v, w, mid, punching) {
   const seen = []; s.far += v * dt; s.puff = Math.max(0, (s.puff || 0) - dt); s.vu += ((0.55 - s.u) * 1.5 + 0.35 - s.vu * 0.7) * dt; s.u += s.vu * dt; if (s.u < 0 || s.u > 1) { s.u = clamp(s.u); s.vu *= -0.3; }
-  if (s.t > s.next && s.t < LENGTH.space) { const r = s.rnd(); s.things.push({ kind: r < 0.5 ? 'snack' : r < 0.84 ? 'rock' : ['cow', 'probe', 'pal'][s.n % 3], art: SNACKS[s.n % SNACKS.length], x: w + 24, u: 0.08 + s.rnd() * 0.84, k: 0.85 + s.rnd() * 0.5, n: s.n }); s.n += 1; s.next = s.t + 0.8 + s.rnd() * 0.7; }
+  if (s.t > s.next && s.t < LENGTH.space) { const r = s.rnd(); s.things.push({ kind: r < 0.5 ? 'snack' : r < 0.84 ? 'rock' : ['cow', 'probe', 'pal'][s.n % 3], art: SNACKS[s.n % SNACKS.length], x: w + 24, u: 0.08 + s.rnd() * 0.84, k: 0.85 + s.rnd() * 0.5, n: s.n }); s.n += 1; s.next = s.t + 0.55 + s.rnd() * 0.5; }
   s.things = s.things.filter((o) => { o.x -= v * o.k * dt; if (o.gone) { o.gone += dt; return o.gone < 0.5; } const dx = o.x - mid; const near = Math.abs(o.u - s.u) < 0.34; if (o.kind === 'snack' && near && Math.abs(dx - 4) < 16) { o.gone = 0.001; seen.push('snack'); } else if (o.kind === 'rock' && near && punching && dx > -10 && dx < 38) { o.gone = 0.001; seen.push('smash'); } else if (o.kind === 'rock' && near && !o.hit && Math.abs(dx) < 13) { o.hit = true; s.vu = o.u > s.u ? -0.5 : 0.6; seen.push('bonk'); } return o.x > -40; });
   return seen;
 }
@@ -123,14 +123,14 @@ function planet(p, x, y, r, [a, b, c], ring) { if (x < -r * 2 || x > p.w + r * 2
 export function drawSpace(g, w, h, { mid, belly, punch }) {
   const s = g.scene; const p = new Pixels(w, h); const sky = ['#05040f', '#080616', '#0c0a22', '#120e2e', '#19133c', '#231a4c']; for (let y = 0; y < h; y += 1) { const f = (y / h) * sky.length; for (let x = 0; x < w; x += 1) p.dot(x, y, sky[Math.min(5, Math.max(0, Math.floor(f + (GRID[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.6)))]); }
   const r = noise(5); for (let i = 0; i < 90; i += 1) { const k = 0.05 + r() * 0.35; const x = (((r() * 900 - s.far * k) % (w + 10)) + w + 10) % (w + 10); const y = r() * h; const b = r(); if (Math.sin(g.time * (1 + b * 2) + b * 9) > -0.7) { p.dot(x, y, b > 0.4 ? '#ffffff' : '#9aa0d9'); if (g.pace > 1.35) p.rect(x, y, 5, 1, '#9aa0d9'); } }
-  const at = (k) => w * 0.7 + k * s.goal * 0.35 - s.far * 0.35; planet(p, at(0), h * 0.32, 17, ['#e4e2ec', '#a9a6bd', '#8f8ca3']); planet(p, at(0.24), h * 0.66, 24, ['#e8734a', '#b84a38', '#9c3a33']); planet(p, at(0.48), h * 0.36, 20, ['#f0c987', '#c98f4e', '#dba962'], '#f3e3c0'); planet(p, at(0.72), h * 0.6, 28, ['#8f7be0', '#5b4ab0', '#b9a8f5']); planet(p, at(0.97), h * 0.42, 24, ['#3f8fd4', '#2a62a8', '#4fae5a']);
+  const at = (k) => w * 0.7 + (k * s.goal - s.far) * 0.85; planet(p, at(0), h * 0.32, 17, ['#e4e2ec', '#a9a6bd', '#8f8ca3']); planet(p, at(0.24), h * 0.66, 24, ['#e8734a', '#b84a38', '#9c3a33']); planet(p, at(0.48), h * 0.36, 20, ['#f0c987', '#c98f4e', '#dba962'], '#f3e3c0'); planet(p, at(0.72), h * 0.6, 28, ['#8f7be0', '#5b4ab0', '#b9a8f5']); planet(p, at(0.97), h * 0.42, 24, ['#3f8fd4', '#2a62a8', '#4fae5a']);
   const row = (u) => 4 + u * (h - 72); for (const o of s.things) { const y = row(o.u) + 34; const x = o.x; if (o.gone) { burst(p, x, y, o.gone, false); continue; } const spin = Math.floor(g.time * 4 + o.n) % 2;
     if (o.kind === 'snack') { const q = new Pixels(10, 10); q.art(o.art[1], 1, 1, o.art[2]); p.stamp(q.edge(EDGE), x - 1, y - 5 + Math.sin(g.time * 3 + o.n) * 2); } else if (o.kind === 'rock') { const q = new Pixels(20, 18); q.oval(9, 8, 7, 6, '#8a7a88'); q.oval(7, 6, 4, 3, '#a99aa6'); q.oval(12, 10, 2, 2, '#625466'); q.rect(spin ? 6 : 11, spin ? 11 : 4, 2, 2, '#625466'); p.stamp(q.edge('#2a2036'), x - 9, y - 8); }
     else if (o.kind === 'cow') { p.art(COW, x - 8, y - 5, cowInk((v) => v)); for (let i = 0; i < 30; i += 1) p.dot(x + 6.5 + Math.cos(i * 0.21) * 6, y - 3 + Math.sin(i * 0.21) * 6, '#bfe8f5'); drawName(p, 'MOO', x + 2, y - 10); } else if (o.kind === 'probe') { const q = new Pixels(36, 14); q.rect(1, 3, 11, 7, '#3f6fc4'); q.rect(23, 3, 11, 7, '#3f6fc4'); for (const i of [4, 8, 26, 30]) q.rect(i, 3, 1, 7, '#8fb8f0'); q.rect(13, 2, 9, 9, '#e8b84a'); p.stamp(q.edge(EDGE), x - 17, y - 6); } else { p.stamp(drawAlien({ time: g.time }), x - 16, y - 18); p.art(STACHE, x - 4, y - 6, { m: '#a8743f' }); drawName(p, 'HI!', x, y - 18); } }
   const y = row(s.u); const pose = { shaved: true, mode: 'jump', air: 0.45 + Math.sin(g.time * 1.5) * 0.15, belly, punch, mood: g.happy ? 'happy' : g.sad ? 'dizzy' : s.t < 3 ? 'happy' : '' }; if (s.puff) for (let i = 0; i < 5; i += 1) p.oval(mid - 6 + Math.sin(i * 3 + g.time * 30) * 4, y + 64 + i * 3, 2.4 - i * 0.4, 2, i % 2 ? '#ffffff' : '#bfe8f5'); p.stamp(T.drawTrev(pose), mid - T.CX, y);
   for (let i = 0; i < 110; i += 1) { const a = i * 0.0572; p.dot(mid + 3 + Math.cos(a) * 14.5, y + 24 + Math.sin(a) * 14.5, a > 3.4 && a < 4.5 ? '#ffffff' : '#9fd6ea'); } p.rect(mid - 5, y + 14, 3, 2, '#ffffff'); p.rect(mid - 7, y + 17, 2, 3, '#ffffff');
   // How long until they get bored of him.
-  const bar = Math.min(120, w - 24); const done = clamp(s.far / s.goal); const bx = Math.round((w - bar) / 2); p.rect(bx - 1, h - 8, bar + 2, 4, EDGE); p.rect(bx, h - 7, bar, 2, '#4a4286'); p.rect(bx, h - 7, bar * done, 2, '#d8f27a'); fade(p, Math.min(s.t / 0.5, (1 - done) * 40)); return p;
+  const bar = Math.min(120, w - 24); const done = clamp(Math.max(s.far / s.goal, s.t / LENGTH.space)); const bx = Math.round((w - bar) / 2); p.rect(bx - 1, h - 8, bar + 2, 4, EDGE); p.rect(bx, h - 7, bar, 2, '#4a4286'); p.rect(bx, h - 7, bar * done, 2, '#d8f27a'); fade(p, Math.min(s.t / 0.5, (1 - done) * 20)); return p;
 }
 
 // ---- The cave --------------------------------------------------------------
