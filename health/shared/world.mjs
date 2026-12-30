@@ -53,7 +53,7 @@ function strip(p, art, offset, y, from, to) { const q = new Pixels(Math.min(p.w,
 function middleOf(w, x, fits) { const at = x + w / 2 / SLOW; const k0 = Math.floor(at / PLACE_LENGTH); for (let k = k0 - 1; k <= k0 + 1; k += 1) { const place = PLACES[wrap(k, PLACES.length)]; if (fits(place)) { const f = w / 2 + (k + 0.5) * PLACE_LENGTH - at; if (f > -150 && f < w + 90) return { at: Math.round(f), place }; } } return null; }
 export const finishAt = (w, x) => middleOf(w, x, (v) => v.finish)?.at ?? null;
 /** Whoever steps out onto the road around here. */
-export const guestAt = (w, x) => middleOf(w, x, (v) => v.guest);
+export const guestAt = (w, x) => middleOf(w, x, (v) => v.guest === 'coach');
 /** The quiet stretches in between, where the surprises live. */
 export const quietAt = (w, x) => middleOf(w, x, (v) => !v.guest && !v.finish)?.at ?? null;
 /** The arch over the road and the checkered line across it. */
