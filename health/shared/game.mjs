@@ -6,7 +6,7 @@ import { drawName, drawVerge, drawWorld, finishAt, guestAt, quietAt, SNACKS } fr
 import { drawAlien, bigStep, drawCave, drawEscape, drawLab, drawSpace, drawTaking, LENGTH, newSpace, stampBigfoot, thrust, tickSpace } from './scenes.mjs';
 import * as E from './eggs.mjs';
 
-const SPEED = 68; const ODDS = 0.5; const SHY = 0.2; /* animals and hot dogs mostly stay home */ const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const RARE = { alien: 0.4, bigfoot: 0.2, coach: 0.3 }; const BRUISED = 25;
+const SPEED = 68; const ODDS = 0.5; const SHY = 0.2; /* animals and hot dogs mostly stay home */ const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const RARE = { alien: 0.4, bigfoot: 0.22, coach: 0.3 }; const BRUISED = 25;
 const EDGE = '#1c1230'; const PARTY = ['#ffcf3f', '#ff7bac', '#7ff0cf', '#ffffff', '#e8413c', '#3f8fc4'];
 
 /** `random` decides who turns up. Most places, nobody does. */
