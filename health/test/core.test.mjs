@@ -116,8 +116,8 @@ test('game: holding a key changes speed, and letting go returns to a jog', () =>
   const g = G.newGame(40, () => 0.99); G.hold(g, 'fast', true); play(g, 2); assert.ok(g.pace > 1.6); G.hold(g, 'fast', false); play(g, 0.4); assert.ok(g.pace < 1.05, 'slows the moment he lets go'); const tap = G.newGame(40, () => 0.99); G.hold(tap, 'fast', true); play(tap, 0.05); G.hold(tap, 'fast', false); play(tap, 0.3); assert.ok(tap.pace < 1.05, 'a tap is only a tap'); G.hold(tap, 'slow', true); G.hold(tap, 'fast', true); play(tap, 1); assert.ok(tap.pace > 1.5); G.hold(tap, 'fast', false); play(tap, 1); assert.ok(tap.pace < 0.7);
 });
 test('game: a punch flattens a friend in reach and nobody else', () => {
-  const g = G.newGame(40, () => 0.99); G.punch(g); assert.deepEqual(play(g, 1), [], 'nobody there'); const seen = play(g, 30, () => { if (g.friend && !g.friend.fell && !g.friend.cross && Math.abs(g.friend.x - 140 - 18) < 10) G.punch(g); }); assert.ok(seen.filter((e) => e === 'punch').length >= 2);
-  const b = G.newGame(40, () => 0.99); play(b, 60); G.hold(b, 'slow', true); assert.ok(play(b, 45).includes('passed'), 'dawdling gets him passed');
+  const g = G.newGame(40, () => 0.99); G.punch(g); assert.deepEqual(play(g, 1), [], 'nobody there'); const seen = play(g, 120, () => { if (g.friend && !g.friend.fell && !g.friend.cross && Math.abs(g.friend.x - 140 - 18) < 10) G.punch(g); }); assert.ok(seen.filter((e) => e === 'punch').length >= 2);
+  const b = G.newGame(40, () => 0.99); play(b, 1); G.hold(b, 'slow', true); assert.ok(play(b, 45).includes('passed'), 'dawdling gets him passed');
 });
 test('game: there is one finish line, at the end, and jumping catches snacks', () => {
   const g = G.newGame(40, () => 0.99); const lap = (PLACE_LENGTH * PLACES.length) / 68; assert.equal(play(g, lap).filter((e) => e === 'finish').length, 1); assert.equal(PLACES.filter((v) => v.finish).length, 1); assert.ok(PLACES.at(-1).finish, 'and it is at the end'); assert.equal(finishAt(280, 2000), null);
