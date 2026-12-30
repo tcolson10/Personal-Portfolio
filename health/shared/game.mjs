@@ -6,11 +6,11 @@ import { drawName, drawVerge, drawWorld, finishAt, guestAt, quietAt, SNACKS } fr
 import { drawAlien, bigStep, drawCave, drawEscape, drawLab, drawSpace, drawTaking, LENGTH, newSpace, stampBigfoot, thrust, tickSpace } from './scenes.mjs';
 import * as E from './eggs.mjs';
 
-const SPEED = 68; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const COACH = 0.3; const APART = 45; const BRUISED = 25;
+const SPEED = 68; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const COACH = 0.36; const APART = 45; const BRUISED = 25;
 const EDGE = '#1c1230'; const PARTY = ['#ffcf3f', '#ff7bac', '#7ff0cf', '#ffffff', '#e8413c', '#3f8fc4'];
 
 /** Aliens and Bigfoot keep their own clocks: seconds to the first visit, seconds between visits, and how far off either can be. */
-const VISITS = { alien: [32, 180, 16], bigfoot: [85, 120, 16] };
+const VISITS = { alien: [27, 150, 13], bigfoot: [71, 100, 13] };
 const visit = (random, first) => Object.fromEntries(Object.entries(VISITS).map(([k, v]) => [k, v[first] + random() * v[2]]));
 /** Whoever is due, as long as the road is clear and the last one was a while ago. */
 function caller(g) { if (g.time < g.rest || g.guest || g.egg || g.gotta || g.grudge || g.payback) return null; const kind = Object.keys(VISITS).filter((k) => g.time >= g.calls[k]).sort((a, b) => g.calls[a] - g.calls[b])[0]; if (!kind) return null; const [, every, slack] = VISITS[kind]; g.calls[kind] = Math.max(g.calls[kind] + every + (g.random() - 0.5) * slack * 2, g.time + every / 2); g.rest = g.time + APART; return kind; }
@@ -58,13 +58,13 @@ export function tick(g, dt, w, { done = false, still = false } = {}) {
   const t = g.air / JUMP; const up = g.air ? 4 * t * (1 - t) * height(g) : 0;
   // One taco leads to another. He can always let the third one go.
   if (!g.snack && !g.egg && !g.gotta && g.time > g.next) { g.snack = { x: w + 6, kind: g.tacos ? TACO : SNACKS[g.seen % SNACKS.length] }; g.seen += 1; }
-  if (g.snack) { g.snack.x -= dt * v; if (up > 12 && Math.abs(g.snack.x + 4 - mid - REACH) < 13) { const { kind } = g.snack; g.pop = { x: g.snack.x, age: 0 }; g.snack = null; g.next = g.time + 3; eat(g, kind); } else if (g.snack.x < -10) { g.snack = null; g.row = 0; g.tacos = 0; g.next = g.time + 3; } }
-  // Friends on the same road, going slower. Dawdle and they come past from behind. One is in sight about a quarter of the time, on any width of screen.
+  if (g.snack) { g.snack.x -= dt * v; if (up > 12 && Math.abs(g.snack.x + 4 - mid - REACH) < 13) { const { kind } = g.snack; g.pop = { x: g.snack.x, age: 0 }; g.snack = null; g.next = g.time + 1.8; eat(g, kind); } else if (g.snack.x < -10) { g.snack = null; g.row = 0; g.tacos = 0; g.next = g.time + 1.8; } }
+  // Friends on the same road, going slower. Dawdle and they come past from behind. One is in sight about 30% of the time, on any width of screen.
   if (!g.friend && !g.guest && !g.egg && !g.gotta && g.time > g.meet) { const ahead = v > THEIRS + 5; g.friend = { who: T.FRIENDS[g.met % T.FRIENDS.length], x: ahead ? w + 30 : -30, run: 0, fell: 0, ahead, since: g.time }; g.met += 1; }
   const f = g.friend; if (f) {
     if (f.fell) { const before = f.fell; f.fell += dt; f.x += ((f.fell < FLY ? 105 : 0) - v) * dt; if (before < FLY && f.fell >= FLY) puff(f.x, 6, 36); if (f.fell > DOWN) { f.fell = 0; f.cross = true; } } else if (f.nope) f.x -= (v + 25) * dt; else if (f.flee) { f.x += (f.flee > 0 ? 150 : -95) * dt; f.run += (dt * 130 * T.FRAMES) / T.STRIDE; } else { f.x += (THEIRS * (f.cross ? 1.3 : 1) - v) * dt; f.run += (dt * THEIRS * T.FRAMES) / T.STRIDE; if (f.ahead && f.x < mid) f.ahead = false; else if (g.stink && Math.abs(f.x - mid) < 62) f.flee = f.x > mid ? 1 : -1; else if (!f.ahead && f.x > mid + 14) { f.ahead = true; if (g.played) g.events.push('passed'); } }
     if (g.punch && !g.hit && !f.fell && up < 20 && f.x - mid > -8 && f.x - mid < 42) { g.hit = true; f.fell = 0.001; f.ahead = false; g.happy = 1.1; g.pop = { x: f.x - 6, age: 0, low: true }; g.events.push('punch'); }
-    if (f.x < -44 || f.x > w + 44) { g.friend = null; g.meet = g.time + Math.min(90, (g.time - f.since) * 2.6) + 5; }
+    if (f.x < -44 || f.x > w + 44) { g.friend = null; g.meet = g.time + Math.min(90, (g.time - f.since) * 1.9) + 4; }
   }
   // Somebody steps out of the trees. Coach has his own places. Being punched is not what they came for.
   const spot = guestAt(w, g.x); const at = spot?.at ?? null; const coach = at !== null && at < w + 28 && (g.spot === null || g.spot >= w + 28) && !g.guest && !g.egg && !g.gotta && g.random() < COACH; g.spot = at;

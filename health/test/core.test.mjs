@@ -136,13 +136,13 @@ test('game: punching an alien means tests on the ship, ten seconds in space, the
   const g = due('alien'); let took = 0; for (let i = 0; i < 60 * 20 && !g.scene; i += 1) { if (g.guest && g.guest.x < 172) G.punch(g); G.tick(g, 1 / 60, 280); } assert.equal(g.scene.kind, 'abduct'); const from = g.x; film(g, 6); assert.equal(g.scene.kind, 'lab'); G.jump(g); G.punch(g); assert.equal(g.scene.kind, 'lab', 'no way off the table'); assert.ok(film(g, 16).includes('tested')); assert.equal(g.scene.kind, 'space');
   while (g.scene?.kind === 'space' && took < 100) { if (Math.floor(took * 60) % 50 === 0) G.jump(g); film(g, 1 / 60); took += 1 / 60; } assert.ok(took > 7 && took < 10.2, `${took}`); film(g, 5); assert.equal(g.scene, null); assert.ok(g.x - from < 400, 'put back where he was');
 });
-test('game: Bigfoot’s planted foot stays put, he comes every two minutes and aliens every three, well apart', () => {
+test('game: Bigfoot’s planted foot stays put, he comes every hundred seconds and aliens every two and a half minutes, well apart', () => {
   // Find the lowest foot pixels frame to frame while he walks: on the ground they must not slide.
   const feet = (x) => { const p = new Pixels(200, 110); stampBigfoot(p, x, 100, { step: bigStep(x) }); const row = 98 * 200; const xs = []; for (let i = 0; i < 200; i += 1) if (p.d[row + i]) xs.push(i); return xs; };
   for (let x = 60; x < 112; x += 1) { const next = new Set(feet(x + 1).flatMap((v) => [v - 1, v, v + 1])); const now = feet(x); assert.ok(now.length, `floating at ${x}`); assert.ok(now.filter((v) => next.has(v)).length >= Math.min(4, now.length), `sliding at ${x}`); }
   let n = 7; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const seen = { alien: 0, bigfoot: 0 }; let minutes = 0; let first = 0;
   for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); let was = null; let last = -99; play(g, 1200, () => { const o = g.guest; if (o && o !== was && o.kind !== 'coach') { seen[o.kind] += 1; assert.ok(g.time - last >= 45, `only ${g.time - last}s apart`); last = g.time; } was = o; if (g.time < 60) first = Math.max(first, o?.kind === 'alien' ? 1 : 0); }); assert.ok(first, 'an alien in the first minute'); first = 0; minutes += 20; }
-  const every = { alien: minutes / seen.alien, bigfoot: minutes / seen.bigfoot }; assert.ok(Math.abs(every.bigfoot - 2) < 0.4 && Math.abs(every.alien - 3) < 0.7, JSON.stringify(every));
+  const every = { alien: minutes / seen.alien, bigfoot: minutes / seen.bigfoot }; assert.ok(Math.abs(every.bigfoot - 1.67) < 0.3 && Math.abs(every.alien - 2.5) < 0.5, JSON.stringify(every));
 });
 test('game: Bigfoot comes back fifteen seconds later, and it ends the game', () => {
   let g = due('bigfoot'); let t = 0; while (!g.grudge && t < 30) { if (g.guest && g.guest.x < 172) G.punch(g); play(g, 0.05); t += 0.05; } assert.ok(g.grudge > 0 && !g.scene); const hit = g.time; while (!g.scene && g.time - hit < 40) play(g, 0.1); t = g.time - hit; assert.equal(g.scene.kind, 'grab'); assert.ok(Math.abs(t - 15) < 0.4, `he came back after ${t}`); const seen = film(g, 19); assert.ok(seen.includes('eaten')); assert.equal(g.scene.kind, 'over'); G.jump(g); assert.equal(g.scene, null); assert.equal(g.x, 40); assert.equal(g.grudge, 0);
@@ -180,10 +180,10 @@ test('moon: real full moons, and only at night in Ogden', () => {
   assert.ok(wolfNight(Date.parse('2026-03-03T06:00:00Z'))); assert.ok(!wolfNight(Date.parse('2026-03-03T20:00:00Z')), 'daytime'); assert.ok(!wolfNight(Date.parse('2026-03-12T06:00:00Z')));
 });
 const egg = (kind, w = 280) => { const g = G.newGame(700, () => 0.99); Object.assign(g, { played: true, next: 99, meet: 99, ghost: '7:45 PACE' }); E.hatch(g, kind, w); return g; };
-test('eggs: one every two minutes, in turn, never the same twice', () => {
+test('eggs: one every hundred seconds or so, in turn, never the same twice', () => {
   let n = 11; const roll = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; const met = []; let turn = 0; let time = 0;
   for (let i = 0; i < 6; i += 1) { const g = G.newGame(40, roll); g.turn = turn; g.played = true; let was = null; play(g, 600, () => { if (g.egg && g.egg !== was && g.egg.kind !== 'ghost') met.push(g.egg.kind); was = g.egg; }); turn = g.turn; time += g.time; }
-  met.forEach((k, i) => assert.equal(k, E.TURNS[i % 4])); const gap = time / met.length; assert.ok(gap > 105 && gap < 160, `one every ${gap} seconds`);
+  met.forEach((k, i) => assert.equal(k, E.TURNS[i % 4])); const gap = time / met.length; assert.ok(gap > 90 && gap < 130, `one every ${gap} seconds`);
 });
 test('eggs: wait for the moose or lose, chase the raccoon, jump the skunk', () => {
   const calm = egg('moose'); assert.ok(film(calm, 14).includes('moose')); assert.equal(calm.egg, null); assert.equal(calm.scene, null);

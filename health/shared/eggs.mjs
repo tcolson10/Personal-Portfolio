@@ -6,7 +6,7 @@ import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
 const COLSBAG = T.FRIENDS.find((f) => f.name === 'COLSBAG'); /** They take turns, two minutes apart, so nobody ever comes twice in a row. */
-export const TURNS = ['moose', 'skunk', 'raccoon', 'contest']; export const EVERY = 120;
+export const TURNS = ['moose', 'skunk', 'raccoon', 'contest']; export const EVERY = 100;
 const BLOCK = 60; const WAIT = 5; const BITE = [1.8, 7.8]; const HIS = 16; export const STINK = 20; const HOLD = 15;
 
 // ---- The cast ---------------------------------------------------------------
@@ -48,7 +48,7 @@ export function haunt(p, q, x, y, time) { const pale = ['#33478c', '#6f8fd6', '#
 export function nextEgg(g) {
   const kind = TURNS[g.turn % TURNS.length];
   if (g.time >= g.due && (kind !== 'contest' || g.played)) { g.turn += 1; g.due = Math.max(g.due + EVERY, g.time + EVERY * 0.75); return kind; }
-  return g.ghost && g.random() < 0.14 ? 'ghost' : null;
+  return g.ghost && g.random() < 0.17 ? 'ghost' : null;
 }
 export function hatch(g, kind, w) { g.egg = { kind, t: 0, step: 0, x: kind === 'ghost' ? -30 : kind === 'raccoon' ? -20 : w + 44 }; if (kind === 'raccoon') { g.snack = null; g.egg.loot = SNACKS[g.seen % SNACKS.length]; g.egg.bait = w + 6; g.seen += 1; } }
 /** True while the moose is making its point. */
