@@ -156,7 +156,7 @@ async function detail(ctx, owner, id, open = false) {
   let track = null; let notice = null;
   try { if (open && !(await strava.hasTrack(ctx.db, owner, run.id))) await rateLimit(ctx.db, 'open-track', 25, 900); track = await strava.runDetail(ctx, owner, run.id); } catch (e) { if (e instanceof strava.ProviderError) notice = PROVIDER[e.code] || PROVIDER.unavailable; else if (open && e.status === 429) notice = 'A lot of people are looking right now, so this is only the outline. Try again in a few minutes.'; else throw e; }
   const outline = run.line ? decodePolyline(run.line) : null; const splits = track ? { imperial: splitsFrom(track, 1609.344), metric: splitsFrom(track, 1000) } : null;
-  return { track: open ? hidePlace(track) : track, outline: open ? hidePlace(outline) : outline, splits, notice };
+  return { track: open ? hidePlace(track) : track, outline: open ? (hidePlace(outline)?.lat ? hidePlace(outline) : null) : outline, splits, notice };
 }
 const THUMB = 48;
 /** A route as a small line of points in a square, for the list. */
@@ -169,7 +169,7 @@ function thumb(g) {
 /** `open` is the visitor's cut of each run. */
 async function home(ctx, owner, open = null) {
   const [all, days, conn, phone] = await Promise.all([strava.listRuns(ctx.db, owner), readBody(ctx.db, owner), ctx.db.get(strava.CONN(owner)), ctx.db.get(PHONE(owner))]);
-  const runs = open ? all.filter((r) => ctx.config.publicRuns && r.open) : all; const shape = (line) => { const g = line ? decodePolyline(line) : null; return open ? hidePlace(g) : g; };
+  const runs = open ? all.filter((r) => ctx.config.publicRuns && r.open) : all; const shape = (line) => { const g = line ? decodePolyline(line) : null; const h = open ? hidePlace(g) : g; return h?.lat ? h : null; }; // a lap round the block has nothing left to show
   return {
     now: new Date().toISOString(), sandbox: ctx.config.sandbox, origin: ctx.origin, race: DEFAULT_RACE, ai: Boolean(ctx.config.claudeKey),
     strava: { status: ctx.config.sandbox ? 'sandbox' : conn?.status || 'disconnected', syncedAt: conn?.syncedAt || null, error: conn?.error || null, stale: Boolean(conn?.stale), unread: runs.filter(strava.unread).length },

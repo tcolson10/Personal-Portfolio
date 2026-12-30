@@ -59,13 +59,13 @@ test('signed-out visitors get nothing private', async () => {
 });
 test('visitors see body numbers, and runs only when the owner says so', async () => {
   const at = { lat: 41.2, lng: -111.9 }; const line = { lat: Array.from({ length: 60 }, (_, i) => at.lat + i * 0.001), lng: Array.from({ length: 60 }, () => at.lng) };
-  fake.list = [act(1, { private: false, visibility: 'everyone', map: { summary_polyline: encodePolyline(line.lat, line.lng) } }), act(2, { private: true, visibility: 'only_me' }), act(4)];
+  fake.list = [act(1, { private: false, visibility: 'everyone', map: { summary_polyline: encodePolyline(line.lat, line.lng) } }), act(2, { private: true, visibility: 'only_me' }), act(4), act(5, { private: false, map: { summary_polyline: encodePolyline([41.2, 41.201, 41.2], [-111.9, -111.9, -111.9]) } })];
   const { cookie } = await signIn(); const key = await phoneKey(cookie); assert.equal((await upload(key, '[weight dates]\n2026-12-01T07:00:00-07:00\n[weight lb]\n150\n')).status, 200);
   const shut = await send('GET', '/api/health/open/home'); const s = await shut.json(); assert.equal(shut.status, 200); assert.equal(s.runs.length, 0); assert.equal(s.outline, null); assert.equal(Object.keys(s.days).length, 1); assert.equal((await send('GET', '/api/health/open/runs/1')).status, 404); assert.equal((await send('GET', '/health/body')).status, 200);
   app = make({ ...ENV, HEALTH_PUBLIC_RUNS: '1' }); const res = await send('GET', '/api/health/open/home'); const text = await res.text(); const o = JSON.parse(text); assert.match(res.headers.get('cache-control'), /s-maxage=60/);
-  assert.deepEqual(o.runs.map((r) => r.name), ['Run 1'], 'private and unknown runs stay out'); assert.ok(!/"(time|start|elapsed|origin|result|line)"|T14:00|777|41\.2|111\.9/.test(text), 'no start times, places or account');
-  assert.ok(!['1', 1].includes(o.runs[0].id)); assert.ok(Math.max(...o.outline.lat.filter((v) => v !== null)) < 0.06 && o.outline.lat[0] === null && o.outline.lat.at(-1) === null, 'moved to nowhere, ends cut off');
-  const run = await (await send('GET', `/api/health/open/runs/${o.runs[0].id}`)).json(); assert.ok(run.track.t.length === 3 && !JSON.stringify(run).includes('41.2')); assert.equal((await send('GET', '/api/health/open/runs/1')).status, 404); assert.equal((await send('POST', '/api/health/open/home', { body: {} })).status, 401);
+  assert.deepEqual(o.runs.map((r) => r.name), ['Run 5', 'Run 1'], 'private and unknown runs stay out'); assert.equal(o.runs[0].thumb, null, 'too close to home to draw'); assert.equal(o.outline, null); const near = await (await send('GET', `/api/health/open/runs/${o.runs[0].id}`)).json(); assert.equal(near.outline, null); assert.ok(!/"(time|start|elapsed|origin|result|line)"|T14:00|777|41\.2|111\.9/.test(text), 'no start times, places or account');
+  assert.ok(!['1', 1].includes(o.runs[1].id)); assert.ok(o.runs[1].thumb);
+  const run = await (await send('GET', `/api/health/open/runs/${o.runs[1].id}`)).json(); assert.ok(Math.max(...run.outline.lat.filter((v) => v !== null)) < 0.06 && run.outline.lat[0] === null && run.outline.lat.at(-1) === null, 'moved to nowhere, ends cut off'); assert.ok(run.track.t.length === 3 && !JSON.stringify(run).includes('41.2')); assert.equal((await send('GET', '/api/health/open/runs/1')).status, 404); assert.equal((await send('POST', '/api/health/open/home', { body: {} })).status, 401);
   assert.equal((await send('GET', '/api/health/home')).status, 401);
 });
 test('oauth: read-only scope, state is bound, single-use and expiring', async () => {
