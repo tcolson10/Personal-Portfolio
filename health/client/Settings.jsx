@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ago, dayName, useApp } from './state.js';
 import { series } from '../shared/facts.mjs';
+import { fmtDate } from '../shared/dates.mjs';
 import { api } from './api.js';
 import { Button, Crumb, ErrorNote, Field, Section, Segmented, useAction } from './ui.jsx';
 
 const ERR = { rate_limited: 'Strava asked for a break. It picks up again on its own.', missing_permission: 'Strava didn’t share your runs.', unreachable: 'Strava couldn’t be reached last time.', unavailable: 'Strava had trouble last time.', refresh_failed: 'Strava had trouble last time.' };
-const BODY = '[weight dates]\n\n[weight lb]\n\n[fat dates]\n\n[fat]\n\n[sleep starts]\n\n[sleep ends]\n\n[sleep stages]\n';
+const BODY = '[weight dates]\n\n[weight lb]\n\n[fat dates]\n\n[fat]\n';
 const Copy = ({ text, children }) => { const [ok, set] = useState(false); return <Button onClick={() => navigator.clipboard.writeText(text).then(() => { set(true); setTimeout(() => set(false), 1800); }, () => {})}>{ok ? 'Copied' : children}</Button>; };
 
 export function Settings() {
@@ -25,12 +26,17 @@ export function Settings() {
 /** Every number the page can show, where it comes from, and the last day it turned up. */
 const FEEDS = [
   ['weight', 'Weight', 'Renpho, through Apple Health'], ['fat', 'Body fat', 'Renpho, through Apple Health'], ['bmi', 'BMI', 'Renpho, through Apple Health'], ['lean', 'Everything but fat', 'Renpho, through Apple Health'],
-  ['sleep', 'Sleep', 'Garmin, through Apple Health'], ['steps', 'Steps', 'Garmin or iPhone, through Apple Health'], ['active', 'Active calories', 'Garmin, through Apple Health'], ['flights', 'Floors climbed', 'Garmin or iPhone, through Apple Health'], ['rhr', 'Resting heart rate', 'Apple Health, if anything saves it there'],
+  ['steps', 'Steps', 'Garmin or iPhone, through Apple Health'], ['active', 'Active calories', 'Garmin, through Apple Health'], ['flights', 'Floors climbed', 'Garmin or iPhone, through Apple Health'], ['rhr', 'Resting heart rate', 'Apple Health, if anything saves it there'],
 ];
 function Arriving() {
   const { data, today } = useApp(); const rows = [['run', 'Runs', 'Garmin, through Strava', data.runs[0]?.date], ...FEEDS.map(([k, name, from]) => [k, name, from, series(data.days, k).at(-1)?.date])];
   return <Section title="What’s coming in"><div className="scroll-x"><table className="feeds"><thead><tr><th scope="col">Number</th><th scope="col">Comes from</th><th scope="col">Newest</th></tr></thead><tbody>{rows.map(([k, name, from, date]) => <tr key={k} className={date ? 'got' : ''}><th scope="row">{name}</th><td>{from}</td><td>{date ? dayName(date, today) : 'Nothing yet'}</td></tr>)}</tbody></table></div>
     <p className="muted">Garmin keeps HRV, Body Battery, stress and training scores inside its own app, so they can’t get here.</p></Section>;
+}
+/** How far back the weigh-ins go, and what to do when that isn't far enough. */
+function Reach() {
+  const { data } = useApp(); const first = series(data.days, 'weight')[0]?.date; if (!first) return null;
+  return <details><summary>Weigh-ins go back to {fmtDate(first, { month: 'long', year: 'numeric' })}. Missing older ones?</summary><ol className="steps"><li>The first Shortcut only asked for one year. On your iPhone, delete it, get the new one from the steps above, and run it once. It asks for everything Apple Health has.</li><li>Still short? Then Apple Health doesn’t have them. In the Health app, go to Browse, Body Measurements, Weight, Show All Data to see the oldest one. Anything older is only in the Renpho app.</li></ol></details>;
 }
 function Phone() {
   const { data, reload, toast } = useApp(); const { phone, sandbox } = data; const act = useAction(); const [key, setKey] = useState(''); const r = phone.result;
@@ -46,9 +52,10 @@ function Phone() {
       <li><b>Add the Shortcut.</b> Tap the button, then Download, then open the file. Paste your key when it asks, and tap Add Shortcut.<div className="row"><a className="btn btn-primary" href="/health-assets/Trevs-Health.shortcut" download><span>Get the Shortcut</span></a></div></li>
       <li><b>Run it once, on the iPhone.</b> Tap it in the Shortcuts app and allow everything it asks for. The first time asks a lot. When it’s done, your phone says what it sent.</li>
       <li><b>Make it automatic.</b> In Shortcuts, go to Automation and add a new one. Pick App, choose Garmin Connect and Renpho Health, Is Opened, Run Immediately. Then pick Trev’s Health. Now opening either app sends the newest numbers. It can’t run while the phone is locked, because Health is locked too.</li></ol></details>
-    <details><summary>If the Shortcut won’t open</summary><p className="muted">Build a small one by hand. It covers weight, body fat and sleep.</p><ol className="steps">
-      <li>In Shortcuts, make a new shortcut with three Find Health Samples actions: Weight, Body Fat Percentage and Sleep. Set each to Start Date is in the last 14 days.</li>
-      <li>Add a Text action and paste this in. Under each heading, insert that list and pick what the heading says: Start Date, End Date or Value. Set every date to ISO 8601 with time. If your scale is in kilos, change lb to kg. <Copy text={BODY}>Copy text</Copy></li>
+    {phone.last && <Reach />}
+    <details><summary>If the Shortcut won’t open</summary><p className="muted">Build a small one by hand. It covers weight and body fat.</p><ol className="steps">
+      <li>In Shortcuts, make a new shortcut with two Find Health Samples actions: Weight and Body Fat Percentage. Set each to Start Date is in the last 7300 days, which is everything.</li>
+      <li>Add a Text action and paste this in. Under each heading, insert that list and pick what the heading says: Start Date or Value. Set every date to ISO 8601 with time. If your scale is in kilos, change lb to kg. <Copy text={BODY}>Copy text</Copy></li>
       <li>Add Get Contents of URL with this address. Set Method to POST, add a header named Authorization with your key as its value, and set Request Body to File, using the Text. <Copy text={`${data.origin}/api/health/ingest`}>Copy address</Copy></li></ol></details>
     {phone.on && !sandbox && <div className="row"><Button kind="quiet" onClick={() => act.run(async () => { await api('phone', { method: 'DELETE' }); setKey(''); await reload(); toast('The phone key no longer works.'); })}>Turn off phone sending</Button></div>}</Section>;
 }

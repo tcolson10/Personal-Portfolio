@@ -60,9 +60,8 @@ export async function seed(db, now) {
   for (const [m, runs] of Object.entries(months)) await db.set(`${at}/runs/${m}`, { at: now, runs });
   const days = {}; let weight = 85;
   for (let i = 430; i >= 0; i -= 1) {
-    weight += -0.012 + (rnd() - 0.5) * 0.05; const d = {}; const asleep = Math.round(390 + rnd() * 100);
+    weight += -0.012 + (rnd() - 0.5) * 0.05; const d = {};
     if (rnd() > 0.38 || !i) { d.weight = Number((weight + (rnd() - 0.5) * 0.9).toFixed(2)); d.fat = Number((23 - (430 - i) * 0.012 + (rnd() - 0.5) * 0.7).toFixed(2)); const lean = d.weight * (1 - d.fat / 100); Object.assign(d, { lean: Number(lean.toFixed(2)), bmi: Number((d.weight / 3.3).toFixed(1)) }); }
-    if (i <= 90 && (rnd() > 0.12 || !i)) Object.assign(d, { sleep: asleep, deep: Math.round(asleep * 0.16), rem: Math.round(asleep * 0.22) });
     if (i <= 30) Object.assign(d, { steps: Math.round(5200 + rnd() * 8000), active: Math.round(320 + rnd() * 600), flights: Math.round(rnd() * 18), rhr: Math.round(54 + rnd() * 5) });
     if (Object.keys(d).length) days[addDays(today, -i)] = d;
   }

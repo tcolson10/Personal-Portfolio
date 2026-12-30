@@ -1,4 +1,4 @@
-// What happens if you punch the wrong stranger. Aliens take him up for a minute. Bigfoot waits, then takes him home. Coach doesn't wait.
+// What happens if you punch the wrong stranger. Aliens take him up for a minute, or for parts. Bigfoot waits, then takes him home. Coach doesn't wait.
 import { ink, noise, Pixels, turned } from './pixels.mjs';
 import * as T from './trev.mjs';
 import { COW, cowInk, EDGE } from './paintbox.mjs';
@@ -6,7 +6,7 @@ import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
 /** Seconds each scene runs. Space is measured by distance instead: ten seconds at a jog, less if he hurries. */
-export const LENGTH = { abduct: 5.4, lab: 16, space: 10, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 4.2, contest: 10.4, potty: 5.4 };
+export const LENGTH = { abduct: 5.4, lab: 16, chop: 15.4, space: 10, back: 3.6, grab: 4.4, beat: 6.4, cave: 12.6, escape: 6.4, moosed: 6.4, contest: 10.4, potty: 5.4 };
 
 // ---- The strangers ---------------------------------------------------------
 const BW = 92; const BH = 84;
@@ -51,24 +51,24 @@ export function fade(p, k) { if (k >= 1) return; const v = ink('#07050f'); for (
 function burst(p, x, y, age) { if (age < 0 || age > 0.7) return; for (let i = 0; i < 12; i += 1) { const a = i * 0.524; const r = age * (24 + (i % 3) * 10); const [bx, by] = [x + Math.cos(a) * r, y + Math.sin(a) * r + age * age * 30]; p.rect(bx, by, 2, 2, i % 4 ? '#ffcf3f' : '#ffffff'); } }
 
 /** Blood. Everything is worked out from its number, so a stain stays where it landed. */
-const RED = ['#d3122b', '#a80d22', '#ff3a45', '#7d0a1b']; const luck = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+export const RED = ['#d3122b', '#a80d22', '#ff3a45', '#7d0a1b']; export const luck = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 /** The moment something comes off: drops thrown every way, falling to the floor. */
-function gush(p, x, y, age, floor, seed) {
+export function gush(p, x, y, age, floor, seed) {
   if (age < 0 || age > 1.6) return;
   for (let i = 0; i < 70; i += 1) { const [a, b, c] = [luck(seed + i), luck(seed + i + 200), luck(seed + i + 400)]; const t = age - a * 0.25; if (t < 0) continue; const dx = x + (b - 0.5) * 150 * t; const dy = y - (20 + c * 75) * t + 110 * t * t; if (dy > floor + 3 + a * 14) continue; const r = i % 6 === 0 ? 3 : i % 2 ? 2 : 1; p.rect(dx, dy, r, r + (i % 3 === 0 ? 1 : 0), RED[i % 3]); }
 }
 /** What keeps coming out afterwards, in time with his heart, a little weaker every beat. */
-function spurt(p, x, y, age, way, floor) {
+export function spurt(p, x, y, age, way, floor) {
   if (age < 0.1 || age > 7) return; const left = 1 - age / 7;
   for (let i = 0; i < 34; i += 1) { const t = ((age * 1.5 + i / 34) % 1) * 0.8; const born = age - t; if (born < 0) continue; const push = left * (0.45 + 0.55 * Math.max(0, Math.sin(born * 8))); const dx = x + way * (6 + push * 42) * t; const dy = y - push * 62 * t + 130 * t * t; if (dy < floor + 8) p.rect(dx, dy, i % 3 ? 2 : 1, 2, RED[i % 3]); }
 }
 /** Splats on the back wall, with runs creeping down from the big ones. */
-function splats(p, x, y, age, floor, seed) {
+export function splats(p, x, y, age, floor, seed) {
   if (age < 0.12) return;
   for (let i = 0; i < 16; i += 1) { const [a, b, c] = [luck(seed + i), luck(seed + i + 50), luck(seed + i + 90)]; if (age < 0.12 + a * 0.4) continue; const sx = x + (a - 0.5) * 110; const sy = y - 26 + (b - 0.5) * 56; const r = i % 4 ? c * 1.6 : 2.5 + c * 2.5; if (sy > floor - 3) continue; p.oval(sx, sy, r, r * 0.8, RED[i % 2 ? 1 : 3]); if (r > 2) { p.dot(sx - r - 2, sy + 1, RED[1]); p.dot(sx + r + 2, sy - 2, RED[1]); p.rect(sx, sy, 1, Math.min(floor - sy, Math.min(age * 5, 8 + c * 18)), RED[3]); p.rect(sx + 2, sy, 1, Math.min(floor - sy, Math.min(age * 3, 4 + b * 10)), RED[3]); } }
 }
 /** The puddle, still spreading. */
-function puddle(p, x, y, size) { if (size <= 0) return; p.oval(x, y, size, size * 0.17 + 1, RED[3]); p.oval(x + size * 0.5, y + 2, size * 0.6, size * 0.13 + 1, RED[3]); p.oval(x - 1, y, size * 0.86, size * 0.13, RED[1]); p.oval(x + size * 0.5, y + 2, size * 0.45, size * 0.09, RED[1]); p.rect(x - size * 0.5, y - size * 0.06, size * 0.4, 1, RED[2]); }
+export function puddle(p, x, y, size) { if (size <= 0) return; p.oval(x, y, size, size * 0.17 + 1, RED[3]); p.oval(x + size * 0.5, y + 2, size * 0.6, size * 0.13 + 1, RED[3]); p.oval(x - 1, y, size * 0.86, size * 0.13, RED[1]); p.oval(x + size * 0.5, y + 2, size * 0.45, size * 0.09, RED[1]); p.rect(x - size * 0.5, y - size * 0.06, size * 0.4, 1, RED[2]); }
 
 // ---- On the road -----------------------------------------------------------
 /** Draws the parts of a kidnapping that happen on the road. `y` is the top of his sprite, `ground` the row under his shoes. */
@@ -95,16 +95,21 @@ export function drawTaking(p, g, { mid, ground, y, belly }) {
 }
 
 // ---- The ship ---------------------------------------------------------------
-/** What they do to him in there, and when. */
-const TESTS = [[0.4, 3.2, 'HUMAN?'], [3.2, 6.2, 'KNEE TEST'], [6.2, 9.4, 'TICKLE TEST'], [9.4, 12.4, 'STACHE TEST'], [12.4, 16, 'RESULTS']];
-const STACHE = ['.mmm.mmm.', 'mmmmmmmmm', 'mm.....mm'];
-export function drawLab(g, w, h, { belly }) {
-  const s = g.scene; const { t } = s; const time = g.time; const p = new Pixels(w, h); const cx = Math.round(w / 2); const floor = h - Math.max(12, Math.round((h - 110) / 2)); const bed = floor - 21; const part = (fn, line = EDGE) => { const q = new Pixels(w, h); fn(q); p.stamp(q.edge(line), 0, 0); };
-  const on = (a, b) => t >= a && t < b; const [, , title] = TESTS.find(([a, b]) => on(a, b)) || [0, 0, 'HUMAN?'];
+/** The room they work in. Says where its floor is, and the table. */
+export function ship(p, w, h, time) {
+  const cx = Math.round(w / 2); const floor = h - Math.max(12, Math.round((h - 110) / 2)); const bed = floor - 21;
   // Walls that curve away, ribs, a strip of lights and two windows with home going by.
   const wall = ['#2c2450', '#352b5e', '#40346e']; for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const k = Math.abs(x - cx) / (w / 2); p.dot(x, y, y >= floor ? (y === floor ? '#8f86c4' : (x + (y - floor) * 2) % 18 === 0 ? '#3a3166' : '#4b4180') : wall[k < 0.4 ? 2 : k < 0.75 ? 1 : 0]); }
   for (let x = cx % 46; x < w; x += 46) p.rect(x, 0, 2, floor, '#241d44'); for (let x = 3; x < w; x += 9) p.rect(x, floor - 4, 4, 2, (Math.floor(time * 5) + x) % 4 ? '#5b4f96' : '#d8f27a');
   const side = Math.min(92, w / 2 - 20); for (const d of w > 200 ? [-1, 1] : []) { const [x, y] = [cx + d * side, bed - 38]; p.oval(x, y, 15, 15, '#8f86c4'); p.oval(x, y, 12, 12, '#080616'); const r = noise(d + 4); for (let i = 0; i < 9; i += 1) { const a = r() * 6.28; const m = r() * 11; p.dot(x + Math.cos(a) * m, y + Math.sin(a) * m, '#ffffff'); } if (d > 0) { p.oval(x + 2, y + 3, 6, 6, '#3f8fd4'); p.oval(x, y + 2, 3, 2, '#4fae5a'); p.oval(x + 4, y + 5, 2, 1, '#4fae5a'); } }
+  return { floor, bed };
+}
+/** What they do to him in there, and when. */
+const TESTS = [[0.4, 3.2, 'HUMAN?'], [3.2, 6.2, 'KNEE TEST'], [6.2, 9.4, 'TICKLE TEST'], [9.4, 12.4, 'STACHE TEST'], [12.4, 16, 'RESULTS']];
+const STACHE = ['.mmm.mmm.', 'mmmmmmmmm', 'mm.....mm'];
+export function drawLab(g, w, h, { belly }) {
+  const s = g.scene; const { t } = s; const time = g.time; const p = new Pixels(w, h); const cx = Math.round(w / 2); const { floor, bed } = ship(p, w, h, time); const part = (fn, line = EDGE) => { const q = new Pixels(w, h); fn(q); p.stamp(q.edge(line), 0, 0); };
+  const on = (a, b) => t >= a && t < b; const [, , title] = TESTS.find(([a, b]) => on(a, b)) || [0, 0, 'HUMAN?'];
   // The screen says what they are up to. On the last test it says what they think.
   const verdict = on(12.4, 16); const sx = cx - 35; const sy = bed - 72; part((q) => { q.rect(cx - 2, 0, 4, Math.max(1, sy), '#77708a'); q.rect(sx, sy, 70, 27, '#a79db8'); q.rect(sx + 2, sy + 2, 66, 23, verdict && t > 13.4 ? '#5a1626' : '#0d2a24'); });
   if (verdict && t > 13.4) { if (Math.floor(time * 4) % 4) drawName(p, 'SLOW', cx, sy + 21); } else { for (let i = 0; i < 62; i += 1) { const beat = (i + Math.floor(time * 40)) % 24; p.dot(sx + 4 + i, sy + 16 + (beat === 3 ? -8 : beat === 4 ? 5 : beat === 5 ? -3 : 0), '#7ff0a0'); } if (on(0.4, 3.2)) { p.oval(cx - 18, sy + 9, 3, 3, '#7ff0a0'); p.rect(cx - 19, sy + 12, 3, 7, '#7ff0a0'); } }

@@ -5,19 +5,25 @@ import { EDGE, write } from './paintbox.mjs';
 import { drawName, SNACKS } from './world.mjs';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t); const span = (t, a, b) => clamp((t - a) / (b - a)); const mix = (a, b, k) => a + (b - a) * k;
-const COLSBAG = T.FRIENDS.find((f) => f.name === 'COLSBAG'); /** They take turns, two minutes apart, so nobody ever comes twice in a row. */
-export const TURNS = ['moose', 'skunk', 'raccoon', 'contest']; export const EVERY = 100;
+const COLSBAG = T.FRIENDS.find((f) => f.name === 'COLSBAG'); /** They take turns, so nobody ever comes twice in a row. */
+export const TURNS = ['moose', 'skunk', 'raccoon', 'contest']; export const FIRST = 30; export const EVERY = 42;
 const BLOCK = 60; const WAIT = 5; const BITE = [1.8, 7.8]; const HIS = 16; export const STINK = 20; const HOLD = 15;
 
 // ---- The cast ---------------------------------------------------------------
-/** A moose, facing left, feet on the bottom row. Nobody has ever won an argument with one. */
-export function drawMoose({ chew = 0, blink = false, walk = null } = {}) {
+/** A moose, facing left, feet on the bottom row. Nobody has ever won an argument with one. `ram` puts his head down to charge, and says how far he has lifted it since. */
+export function drawMoose({ chew = 0, blink = false, walk = null, ram = null, bloody = false } = {}) {
   const p = new Pixels(84, 78); const [a, b, d, tan, horn] = ['#6b4a38', '#523628', '#33211c', '#9a765c', '#d9b98a']; const part = (fn) => { const q = new Pixels(84, 78); fn(q); p.stamp(q.edge(EDGE), 0, 0); };
   const leg = (x, hue, k) => part((q) => { const s = walk === null ? 0 : Math.sin(walk + k) * 6; const up = walk === null ? 0 : Math.max(0, Math.cos(walk + k)) * 3; q.limb(x, 46, x + s * 0.4, 60, 4, 2.5, hue); q.limb(x + s * 0.4, 60, x + s, 72 - up, 2.5, 1.8, tan); q.rect(x + s - 3, 73 - up, 6, 3, d); });
   leg(38, b, Math.PI); leg(64, b, 0);
   part((q) => { q.oval(52, 38, 20, 12, a); q.oval(40, 32, 11, 12, a); q.oval(54, 45, 15, 4, b); q.oval(39, 24, 6, 4, b); q.oval(72, 34, 2, 4, b); });
   leg(33, a, 0); leg(68, a, Math.PI);
-  part((q) => { for (const s of [0, 1]) { const x = 26 + s * 7; const w = s ? 1 : -1; q.line(x, 17, x + w * 6, 12, 2, s ? '#b8956a' : horn); q.oval(x + w * 10, 8, 8, 5, s ? '#b8956a' : horn); for (let i = -1; i < 3; i += 1) q.line(x + w * (6 + i * 4), 5, x + w * (7 + i * 5), 0, 2, s ? '#b8956a' : horn); } });
+  const wet = (q, x0, y0, x1, y1) => { if (bloody) for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (q.d[y * q.w + x] && (x * 7 + y * 5) % 4) q.dot(x, y, (x + y) % 3 ? '#d3122b' : '#a80d22'); };
+  if (ram !== null) {
+    const u = -ram; part((q) => { q.line(24, 41 + u, 20, 40 + u, 3, '#b8956a'); q.oval(18, 34 + u, 5, 6, '#b8956a'); for (const i of [29, 33]) q.line(14, i + u, 8, i - 2 + u, 2, '#b8956a'); });
+    part((q) => { q.limb(38, 30, 27, 43 + u, 8, 6, a, b); q.oval(25, 45 + u, 7, 6, a); q.limb(23, 47 + u, 17, 55 + u, 5, 4, a, b); q.oval(16, 57 + u, 5, 4, tan); q.oval(32, 40 + u, 4, 2, b); q.rect(20, 45 + u, 3, 2, '#ffffff'); q.rect(20, 46 + u, 2, 1, EDGE); q.line(18, 43 + u, 23, 45 + u, 1, d); q.dot(13, 56 + u, EDGE); });
+    part((q) => { q.line(25, 40 + u, 18, 39 + u, 3, horn); q.oval(13, 39 + u, 6, 5, horn); for (const i of [36, 43]) q.line(9, i + u, 3, i + (i > 40 ? 2 : -2) + u, 2, horn); wet(q, 0, 0, 15, 76); }); return p;
+  }
+  part((q) => { for (const s of [0, 1]) { const x = 26 + s * 7; const w = s ? 1 : -1; q.line(x, 17, x + w * 6, 12, 2, s ? '#b8956a' : horn); q.oval(x + w * 10, 8, 8, 5, s ? '#b8956a' : horn); for (let i = -1; i < 3; i += 1) q.line(x + w * (6 + i * 4), 5, x + w * (7 + i * 5), 0, 2, s ? '#b8956a' : horn); } wet(q, 0, 0, 24, 9); });
   part((q) => { q.limb(36, 30, 26, 22, 7, 6, a, b); q.oval(23, 21, 7, 6, a); q.limb(20, 23, 11, 29 + chew, 5, 5, a, b); q.oval(9, 30 + chew, 5, 5, tan); q.oval(30, 17, 4, 2, b); q.limb(24, 32, 24, 39, 2, 1, b); if (blink) q.rect(19, 20, 3, 1, EDGE); else { q.rect(19, 19, 3, 3, '#ffffff'); q.rect(19, 20, 2, 2, EDGE); } q.dot(6, 28 + chew, EDGE); q.dot(7, 28 + chew, EDGE); q.rect(6, 33 + chew, 6, 1, d); });
   return p;
 }
@@ -48,7 +54,7 @@ export function haunt(p, q, x, y, time) { const pale = ['#33478c', '#6f8fd6', '#
 export function nextEgg(g) {
   const kind = TURNS[g.turn % TURNS.length];
   if (g.time >= g.due && (kind !== 'contest' || g.played)) { g.turn += 1; g.due = Math.max(g.due + EVERY, g.time + EVERY * 0.75); return kind; }
-  return g.ghost && g.random() < 0.17 ? 'ghost' : null;
+  return g.ghost && g.random() < 0.25 ? 'ghost' : null;
 }
 export function hatch(g, kind, w) { g.egg = { kind, t: 0, step: 0, x: kind === 'ghost' ? -30 : kind === 'raccoon' ? -20 : w + 44 }; if (kind === 'raccoon') { g.snack = null; g.egg.loot = SNACKS[g.seen % SNACKS.length]; g.egg.bait = w + 6; g.seen += 1; } }
 /** True while the moose is making its point. */
@@ -102,20 +108,9 @@ export function drawOver(p, g, { mid, ground, y, up }) {
   if (e?.kind === 'ghost') { const talk = e.past ? ['REMEMBER ME?', 'I WAS YOU', 'TRY RUNNING'][Math.min(2, Math.floor((e.x - mid) / Math.max(28, (p.w - mid) / 3)))] : e.t > 1 && g.pace > 1.45 ? 'HEY! WAIT!' : g.ghost; drawName(p, talk, e.x, y - 2); }
   if (g.oops) drawName(p, 'TOO LATE', mid, y + 8 - up); const u = g.gotta; if (u) { const l = Math.round(mid - 20); const hot = u.left < 5 && Math.floor(g.time * 6) % 2; p.rect(l - 1, y - up - 5, 42, 5, EDGE); p.rect(l, y - up - 4, 40 * clamp(u.left / HOLD), 3, hot ? '#ffffff' : u.left < 5 ? '#e8413c' : '#ffcf3f'); drawName(p, u.left > HOLD - 2 ? 'UH OH! TACOS!' : 'GOTTA GO!', mid, y - up - 5); }
 }
-/** Drawn instead of Trev when one of these has him busy. Also the end, if the end was a moose. */
+/** Drawn instead of Trev when one of these has him busy. */
 export function drawEggScene(p, g, { mid, ground, y, belly }) {
   const s = g.scene; const { t } = s; const time = g.time; const shade = (x, r = 12) => p.rect(x - r, ground - 1, r * 2, 3, EDGE);
-  if (s.kind === 'moosed' || s.kind === 'over') {
-    const over = s.kind === 'over'; const x = s.ax ?? mid + 44; const k = over ? 0 : t < 0.9 ? 0 : t < 1.15 ? ease(span(t, 0.9, 1)) : 1 - ease(span(t, 1.15, 1.5)); const back = over ? 0 : ease(span(t, 0.5, 0.85)) * (1 - ease(span(t, 0.88, 1))) * 9; // a step back, for the run-up
-    shade(x + 2, 26); p.stamp(drawMoose({ chew: Math.floor(time * 3) % 2, blink: Math.floor(time * 2) % 5 === 0 }), x - 42 + back - k * 17, ground - 76 + k * 2);
-    if (!over && t < 1) { shade(mid); p.stamp(T.drawTrev({ mode: 'stand', frame: Math.floor(time * 8), belly, mood: t > 0.4 ? 'sad' : 'happy' }), mid - T.CX, y); }
-    const f = t - 1; if (!over && f >= 0 && f < 1) { let q = T.drawTrev({ mode: 'jump', air: 0.5, belly, mood: 'dizzy' }); for (let i = 0; i < Math.floor(f * 14) % 4; i += 1) q = turned(q); p.stamp(q, mid - q.w / 2 - f * 26, y - f * 190); }
-    if (!over && f >= 0 && f < 0.35) for (let i = 0; i < 12; i += 1) { const a = i * 0.524; const r = 4 + f * 70; p.rect(mid + 8 + Math.cos(a) * r, ground - 32 + Math.sin(a) * r, 2, 2, i % 2 ? '#ffffff' : '#ffcf3f'); }
-    if (!over && t > 2.1 && t < 2.7) { const r = Math.round(Math.sin(span(t, 2.1, 2.7) * Math.PI) * 6); const [a, b] = [Math.max(14, mid - 28), 18]; p.rect(a - r, b, r * 2 + 1, 1, '#ffffff'); p.rect(a, b - r, 1, r * 2 + 1, '#ffffff'); p.rect(a - 1, b - 1, 3, 3, '#fff0a8'); drawName(p, 'TING', a, b + 22); }
-    // All that ever came back down.
-    if (over || t > 2.9) { const d = over ? 1 : span(t, 2.9, 3.5); const h = (1 - d * d) * 110; const q = new Pixels(10, 6); q.art(['.YYY....', '.YYYYY..', 'YYyyYYYY', 'WWWWWWWW'], 1, 1, { Y: '#ffcb35', y: '#f0a020', W: '#ffffff' }); p.stamp(q.edge(EDGE), mid - 12, ground - 5 - h); }
-    drawName(p, over ? (Math.floor(time) % 4 < 2 ? 'CHOMP' : 'NEXT') : t < 0.65 ? 'OH REALLY?' : t < 2 ? 'BONK' : 'HMPH', x - 18, ground - 78); return;
-  }
   if (s.kind === 'contest') {
     const x = seat(p.w, mid); const n = his(t); const mash = t >= BITE[0] && t < BITE[1]; const end = t >= BITE[1]; const win = won(s); const x0 = mid + 14; const x1 = Math.max(x0 + 14, x - 13); shade(mid); shade(x);
     const gulp = s.gulp && time - s.gulp < 0.1; const munch = mash && Math.floor(time * 9) % 2; rival(p, x, y - (end && !win ? Math.abs(Math.sin(time * 9)) * 5 : 0), { belly: Math.min(12, n * 0.7), frame: Math.floor(time * 6), mood: end ? (win ? 'dizzy' : 'happy') : munch ? 'happy' : 'effort' });

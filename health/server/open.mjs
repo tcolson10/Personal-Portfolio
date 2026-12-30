@@ -2,7 +2,7 @@ import { sha256 } from './crypto.mjs';
 
 // What visitors get. It lists what goes out, so anything new stays private until it is added here.
 const RUN = ['id', 'name', 'indoor', 'date', 'distance', 'moving', 'climb', 'hr', 'best'];
-const DAY = ['weight', 'fat', 'bmi', 'lean', 'sleep', 'deep', 'rem', 'steps', 'active', 'flights', 'rhr'];
+const DAY = ['weight', 'fat', 'bmi', 'lean', 'steps', 'active', 'flights', 'rhr'];
 const pick = (from, keys) => Object.fromEntries(keys.filter((k) => from[k] != null).map((k) => [k, from[k]]));
 
 /** No start time, so nobody learns when he is out. */

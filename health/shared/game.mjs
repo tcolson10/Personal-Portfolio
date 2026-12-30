@@ -2,25 +2,26 @@
 // No browser parts in here, so tests can play it.
 import { noise, Pixels } from './pixels.mjs';
 import * as T from './trev.mjs';
+import { drawChop, drawGored } from './gore.mjs';
 import { drawName, drawVerge, drawWorld, finishAt, guestAt, quietAt, SNACKS } from './world.mjs';
 import { drawAlien, bigStep, drawCave, drawEscape, drawLab, drawSpace, drawTaking, LENGTH, newSpace, stampBigfoot, thrust, tickSpace } from './scenes.mjs';
 import * as E from './eggs.mjs';
 
-const SPEED = 68; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const COACH = 0.36; const APART = 45; const BRUISED = 25;
+const SPEED = 68; const COMBO = 'jump jump slow fast punch'; const TACO = SNACKS.find(([name]) => name === 'taco'); const FAST = 1.8; const SLOW = 0.45; const THEIRS = 42; const JUMP = 0.74; const HIGH = 32; const LAND = 0.13; const REACH = 9; const PUNCH = 0.34; const FLY = 0.55; const DOWN = 3.4; const GRUDGE = 15; const PAYBACK = 3.2; const COACH = 0.6; const APART = 32; const BRUISED = 25;
 const EDGE = '#1c1230'; const PARTY = ['#ffcf3f', '#ff7bac', '#7ff0cf', '#ffffff', '#e8413c', '#3f8fc4'];
 
 /** Aliens and Bigfoot keep their own clocks: seconds to the first visit, seconds between visits, and how far off either can be. */
-const VISITS = { alien: [27, 150, 13], bigfoot: [71, 100, 13] };
+const VISITS = { alien: [20, 110, 12], bigfoot: [50, 85, 12] };
 const visit = (random, first) => Object.fromEntries(Object.entries(VISITS).map(([k, v]) => [k, v[first] + random() * v[2]]));
 /** Whoever is due, as long as the road is clear and the last one was a while ago. */
 function caller(g) { if (g.time < g.rest || g.guest || g.egg || g.gotta || g.grudge || g.payback) return null; const kind = Object.keys(VISITS).filter((k) => g.time >= g.calls[k]).sort((a, b) => g.calls[a] - g.calls[b])[0]; if (!kind) return null; const [, every, slack] = VISITS[kind]; g.calls[kind] = Math.max(g.calls[kind] + every + (g.random() - 0.5) * slack * 2, g.time + every / 2); g.rest = g.time + APART; return kind; }
 
 /** `random` decides who turns up. Most places, nobody does. */
-export function newGame(x = 40, random = Math.random) { return { random, x, egg: null, quiet: null, turn: 0, due: E.EVERY, stink: 0, tacos: 0, gotta: null, oops: 0, ghost: null, wolf: false, howl: 0, feared: false, keys: [], fat: 0, slim: 0, row: 0, warn: 0, shake: 0, payback: 0, bruised: 0, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, party: [], happy: 0, sad: 0, guest: null, spot: null, grudge: 0, rest: 0, calls: visit(random, 0), scene: null, held: {}, last: null, played: false, events: [] }; }
+export function newGame(x = 40, random = Math.random) { return { random, x, egg: null, quiet: null, turn: Math.floor(random() * 3), due: E.FIRST, stink: 0, tacos: 0, gotta: null, oops: 0, ghost: null, wolf: false, howl: 0, feared: false, keys: [], fat: 0, slim: 0, row: 0, warn: 0, shake: 0, payback: 0, bruised: 0, time: 0, run: 0, pace: 1, air: 0, land: 0, foot: -1, punch: 0, hit: false, dust: [], friend: null, met: 0, meet: 2, snack: null, next: 4, seen: 0, pop: null, line: null, party: [], happy: 0, sad: 0, guest: null, spot: null, grudge: 0, rest: 0, calls: visit(random, 0), scene: null, held: {}, last: null, played: false, events: [] }; }
 const again = (g) => { if (g.scene.kind === 'over' && g.scene.t > 0.8) { Object.assign(g, newGame(40, g.random), { played: true, ghost: g.ghost, wolf: g.wolf, turn: g.turn }); g.events.push('restart'); } };
 /** Whatever he has him by, there is one way out of the cave. It's painted on the wall. */
 function fight(g, what) { if (g.scene?.kind !== 'cave' || g.scene.t > 9) return; g.keys = [...g.keys, what].slice(-5); if (g.keys.join(' ') === COMBO) { g.keys = []; start(g, 'escape'); g.events.push('escaped'); } }
-const busy = (g, what) => { const k = g.scene.kind; if (k === 'lab') g.scene.wiggle = 0.5; else if (k === 'contest') E.bite(g); else if (k === 'cave') fight(g, what); else again(g); };
+const busy = (g, what) => { const k = g.scene.kind; if (k === 'lab' || k === 'chop') g.scene.wiggle = 0.5; else if (k === 'contest') E.bite(g); else if (k === 'cave') fight(g, what); else again(g); };
 export function jump(g) { g.played = true; if (g.scene) { if (g.scene.kind === 'space') thrust(g.scene); else busy(g, 'jump'); return; } if (!g.air) { g.air = 0.001; g.land = 0; g.kick = true; } }
 export function punch(g) { g.played = true; if (g.scene && g.scene.kind !== 'space') { busy(g, 'punch'); return; } if (!g.punch) { g.punch = 0.001; g.hit = false; } }
 /** `way` is 'fast' or 'slow', and lasts exactly as long as it is held. With both down, the newer one wins. */
@@ -35,7 +36,7 @@ function tickScene(g, dt, w, mid, want) {
   const s = g.scene; s.t += dt; if (s.wiggle) s.wiggle = Math.max(0, s.wiggle - dt); const slow = s.kind === 'space' ? want : (s.kind === 'grab' || s.kind === 'beat') && s.t < 1 ? 1 : 0; g.pace += (slow - g.pace) * Math.min(1, dt * 7); const v = SPEED * g.pace;
   if (s.kind === 'space') { if (g.punch) { g.punch += dt; if (g.punch > PUNCH) g.punch = 0; } for (const e of tickSpace(s, dt, v, w, mid, g.punch > 0)) { if (e === 'bonk') g.sad = 0.8; else g.happy = 0.9; if (e === 'snack') eat(g); } if (s.far >= s.goal || s.t >= LENGTH.space) start(g, 'back'); return; }
   if (s.kind === 'over') return; g.x += v * dt; g.run += (dt * v * T.FRAMES) / T.STRIDE; if (s.t < LENGTH[s.kind]) return;
-  if (s.kind === 'abduct') start(g, 'lab'); else if (s.kind === 'lab') { g.events.push('tested'); start(g, 'space'); g.pace = 1; } else if (s.kind === 'grab') start(g, 'cave'); else if (s.kind === 'cave') { start(g, 'over'); g.events.push('eaten'); } else if (s.kind === 'moosed') { const { ax } = s; start(g, 'over', { by: 'moose', ax }); g.events.push('moosed'); } else { const said = { beat: 'beaten', back: 'back', potty: 'relief', contest: E.won(s) ? 'ate' : 'outate' }[s.kind]; if (said) g.events.push(said); if (s.kind === 'beat') g.bruised = BRUISED; if (s.kind === 'potty') g.fat = Math.max(0, g.fat - 6); if (s.kind === 'escape') { g.grudge = 0; g.feared = true; } g.scene = null; g.run = 0; g.meet = g.time + 3; g.next = g.time + 4; }
+  if (s.kind === 'abduct') start(g, g.random() < 0.5 ? 'lab' : 'chop'); else if (s.kind === 'chop') { start(g, 'over', { by: 'aliens' }); g.events.push('chopped'); } else if (s.kind === 'lab') { g.events.push('tested'); start(g, 'space'); g.pace = 1; } else if (s.kind === 'grab') start(g, 'cave'); else if (s.kind === 'cave') { start(g, 'over'); g.events.push('eaten'); } else if (s.kind === 'moosed') { const { ax } = s; start(g, 'over', { by: 'moose', ax }); g.events.push('moosed'); } else { const said = { beat: 'beaten', back: 'back', potty: 'relief', contest: E.won(s) ? 'ate' : 'outate' }[s.kind]; if (said) g.events.push(said); if (s.kind === 'beat') g.bruised = BRUISED; if (s.kind === 'potty') g.fat = Math.max(0, g.fat - 6); if (s.kind === 'escape') { g.grudge = 0; g.feared = true; } g.scene = null; g.run = 0; g.meet = g.time + 3; g.next = g.time + 4; }
 }
 const height = (g) => HIGH * (1 - g.fat * 0.035);
 const middle = (w) => Math.round(w * (w < 200 ? 0.36 : 0.5));
@@ -58,13 +59,13 @@ export function tick(g, dt, w, { done = false, still = false } = {}) {
   const t = g.air / JUMP; const up = g.air ? 4 * t * (1 - t) * height(g) : 0;
   // One taco leads to another. He can always let the third one go.
   if (!g.snack && !g.egg && !g.gotta && g.time > g.next) { g.snack = { x: w + 6, kind: g.tacos ? TACO : SNACKS[g.seen % SNACKS.length] }; g.seen += 1; }
-  if (g.snack) { g.snack.x -= dt * v; if (up > 12 && Math.abs(g.snack.x + 4 - mid - REACH) < 13) { const { kind } = g.snack; g.pop = { x: g.snack.x, age: 0 }; g.snack = null; g.next = g.time + 1.8; eat(g, kind); } else if (g.snack.x < -10) { g.snack = null; g.row = 0; g.tacos = 0; g.next = g.time + 1.8; } }
-  // Friends on the same road, going slower. Dawdle and they come past from behind. One is in sight about 30% of the time, on any width of screen.
+  if (g.snack) { g.snack.x -= dt * v; if (up > 12 && Math.abs(g.snack.x + 4 - mid - REACH) < 13) { const { kind } = g.snack; g.pop = { x: g.snack.x, age: 0 }; g.snack = null; g.next = g.time + 1; eat(g, kind); } else if (g.snack.x < -10) { g.snack = null; g.row = 0; g.tacos = 0; g.next = g.time + 1; } }
+  // Friends on the same road, going slower. Dawdle and they come past from behind. One is in sight about 35% of the time, on any width of screen.
   if (!g.friend && !g.guest && !g.egg && !g.gotta && g.time > g.meet) { const ahead = v > THEIRS + 5; g.friend = { who: T.FRIENDS[g.met % T.FRIENDS.length], x: ahead ? w + 30 : -30, run: 0, fell: 0, ahead, since: g.time }; g.met += 1; }
   const f = g.friend; if (f) {
     if (f.fell) { const before = f.fell; f.fell += dt; f.x += ((f.fell < FLY ? 105 : 0) - v) * dt; if (before < FLY && f.fell >= FLY) puff(f.x, 6, 36); if (f.fell > DOWN) { f.fell = 0; f.cross = true; } } else if (f.nope) f.x -= (v + 25) * dt; else if (f.flee) { f.x += (f.flee > 0 ? 150 : -95) * dt; f.run += (dt * 130 * T.FRAMES) / T.STRIDE; } else { f.x += (THEIRS * (f.cross ? 1.3 : 1) - v) * dt; f.run += (dt * THEIRS * T.FRAMES) / T.STRIDE; if (f.ahead && f.x < mid) f.ahead = false; else if (g.stink && Math.abs(f.x - mid) < 62) f.flee = f.x > mid ? 1 : -1; else if (!f.ahead && f.x > mid + 14) { f.ahead = true; if (g.played) g.events.push('passed'); } }
     if (g.punch && !g.hit && !f.fell && up < 20 && f.x - mid > -8 && f.x - mid < 42) { g.hit = true; f.fell = 0.001; f.ahead = false; g.happy = 1.1; g.pop = { x: f.x - 6, age: 0, low: true }; g.events.push('punch'); }
-    if (f.x < -44 || f.x > w + 44) { g.friend = null; g.meet = g.time + Math.min(90, (g.time - f.since) * 1.9) + 4; }
+    if (f.x < -44 || f.x > w + 44) { g.friend = null; g.meet = g.time + Math.min(90, (g.time - f.since) * 0.8) + 2.5; }
   }
   // Somebody steps out of the trees. Coach has his own places. Being punched is not what they came for.
   const spot = guestAt(w, g.x); const at = spot?.at ?? null; const coach = at !== null && at < w + 28 && (g.spot === null || g.spot >= w + 28) && !g.guest && !g.egg && !g.gotta && g.random() < COACH; g.spot = at;
@@ -82,10 +83,11 @@ export function tick(g, dt, w, { done = false, still = false } = {}) {
 /** Paints one frame. Under a full moon, he isn't quite himself. */
 export const drawGame = (g, world, w, h, o = {}) => T.asHim({ wolf: g.wolf, muscle: o.muscle ?? 0.45, cut: (o.cut ?? 0.2) * Math.max(0, 1 - g.fat / 5) }, () => paint(g, world, w, h, o));
 function paint(g, world, w, h, { done = false, belly = 0 } = {}) {
-  belly = Math.min(18, belly + g.fat); const mid = middle(w); const scene = g.scene?.kind; if (scene === 'space') return drawSpace(g, w, h, { mid, belly, punch: g.punch / PUNCH }); if (scene === 'lab') return drawLab(g, w, h, { belly }); if (scene === 'escape') return drawEscape(g, w, h, { belly }); if (scene === 'cave' || (scene === 'over' && g.scene.by !== 'moose')) return drawCave(g, w, h, { belly });
+  belly = Math.min(18, belly + g.fat); const mid = middle(w); const scene = g.scene?.kind; if (scene === 'space') return drawSpace(g, w, h, { mid, belly, punch: g.punch / PUNCH }); if (scene === 'lab') return drawLab(g, w, h, { belly }); if (scene === 'escape') return drawEscape(g, w, h, { belly }); if (scene === 'chop' || (scene === 'over' && g.scene.by === 'aliens')) return drawChop(g, w, h, { belly }); if (scene === 'cave' || (scene === 'over' && g.scene.by !== 'moose')) return drawCave(g, w, h, { belly });
   const p = new Pixels(w, h); const ground = drawWorld(p, world, g.x, g.time); const y = ground - T.FEET - 1; const t = g.air / JUMP; const up = g.air ? Math.round(4 * t * (1 - t) * height(g)) : 0;
   if (g.snack) { const sy = ground - 84 + Math.round(Math.sin(g.time * 5) * 2); const q = new Pixels(10, 10); q.art(g.snack.kind[1], 1, 1, g.snack.kind[2]); p.stamp(q.edge(EDGE), g.snack.x - 1, sy - 1); const n = Math.floor(g.time * 6) % 8; if (n < 3) { const [gx, gy] = [g.snack.x + 9, sy - 2]; p.dot(gx, gy, '#ffffff'); if (n === 1) for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.dot(gx + i, gy + j, '#ffffff'); } }
-  if (['moosed', 'contest', 'potty', 'over'].includes(scene)) { E.drawEggScene(p, g, { mid, ground, y, belly }); drawVerge(p, world, g.x); return p; }
+  if (scene === 'moosed' || scene === 'over') { drawGored(p, g, { mid, ground, y, belly }); drawVerge(p, world, g.x); return p; }
+  if (scene === 'contest' || scene === 'potty') { E.drawEggScene(p, g, { mid, ground, y, belly }); drawVerge(p, world, g.x); return p; }
   if (scene) { drawTaking(p, g, { mid, ground, y, belly }); drawVerge(p, world, g.x); return p; }
   const o = g.guest; if (o?.kind === 'coach') { p.rect(o.x - 12, ground - 6, 24, 2, EDGE); p.stamp(T.drawRunner(T.COACH, { mode: o.mad ? 'stand' : 'run', frame: Math.floor(o.step) }), o.x - T.CX, y - 6); drawName(p, o.mad ? 'EXCUSE ME?' : 'COACH', Math.round(o.x) + 3, y + 2); } else if (o?.kind === 'alien') { p.rect(o.x - 7, ground - 4, 15, 2, EDGE); p.stamp(drawAlien({ time: g.time, walk: true }), o.x - 16, ground - 37); drawName(p, 'HI!', Math.round(o.x), ground - 38); } else if (o) { p.rect(o.x - 13, ground - 6, 28, 3, EDGE); stampBigfoot(p, o.x, ground - 3, o.mad ? { mad: true, near: [12, -34], far: [16, -34], mouth: 1 } : { step: o.step }); drawName(p, o.mad ? 'GRRR' : g.feared ? 'SORRY SIR' : 'BIGFOOT', Math.round(o.x) + 4, Math.max(12, ground - 82)); }
   E.drawEgg(p, g, { mid, ground, y });

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KINDS, SLEEP_DAYS } from '../shared/phone.mjs';
+import { KINDS } from '../shared/phone.mjs';
 
 const ADDRESS = 'https://www.trevorcolson.com/api/health/ingest'; const HOLE = '\ufffc';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -24,7 +24,7 @@ const find = (uuid, label, days) => act('filter.health.quantity', { UUID: uuid, 
   { Bounded: true, Operator: 4, Property: 'Type', Removable: false, Values: { Enumeration: { Value: label, WFSerializationType: 'WFStringSubstitutableState' } } },
   { Bounded: true, Operator: 1001, Property: 'Start Date', Removable: false, Values: { Number: String(days), Unit: 16 } },
 ] }, WFSerializationType: 'WFContentPredicateTableTemplate' } });
-const kinds = [...KINDS.map(([k, label, days]) => ({ k, label, days, uuid: randomUUID(), parts: [['dates', when('Start Date')], ['values', detail('Value')], ['unit', detail('Unit')], ['source', detail('Source')]] })), { k: 'sleep', label: 'Sleep', days: SLEEP_DAYS, uuid: randomUUID(), parts: [['starts', when('Start Date')], ['ends', when('End Date')], ['stages', detail('Value')]] }];
+const kinds = KINDS.map(([k, label, days]) => ({ k, label, days, uuid: randomUUID(), parts: [['dates', when('Start Date')], ['values', detail('Value')], ['unit', detail('Unit')], ['source', detail('Source')]] }));
 
 const workflow = {
   WFWorkflowName: 'Trev’s Health', WFWorkflowClientVersion: '2607.0.5', WFWorkflowMinimumClientVersion: 900, WFWorkflowMinimumClientVersionString: '900', WFWorkflowIcon: { WFWorkflowIconStartColor: 4282601983, WFWorkflowIconGlyphNumber: 59511 },

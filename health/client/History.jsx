@@ -9,13 +9,13 @@ import { DAILY, SCALE } from '../shared/scale.mjs';
 import { TrendChart } from './charts.jsx';
 import { Section, Segmented, Stat } from './ui.jsx';
 
-export const say = (v, kind, u) => ({ mass: () => U.fmtMass(v, u), pct: () => `${v.toFixed(1)}%`, min: () => U.fmtHours(v), count: () => Math.round(v).toLocaleString('en-US'), num: () => v.toFixed(1) })[kind]();
+export const say = (v, kind, u) => ({ mass: () => U.fmtMass(v, u), pct: () => `${v.toFixed(1)}%`, count: () => Math.round(v).toLocaleString('en-US'), num: () => v.toFixed(1) })[kind]();
 const RANGES = [[0, 'All'], [365, '1 year'], [90, '3 months'], [30, '1 month']];
 /** Any number, as far back as it goes. */
 export function History({ days }) {
   const { today, prefs } = useApp(); const u = prefs.units; const all = [...SCALE, ...DAILY].filter(([k]) => series(days, k).length > 1); const [key, setKey] = useState('weight'); const [range, setRange] = useState(0);
   if (!all.length) return null; const [k, name, kind, good] = all.find(([x]) => x === key) || all[0]; const whole = series(days, k); const some = range ? whole.filter((p) => p.date > addDays(today, -range)) : whole; const start = some[0]?.date; const x = (d) => daysBetween(start, d); const span = some.length ? Math.max(1, x(some.at(-1).date)) : 1;
-  const show = (v) => (kind === 'mass' ? U.toMass(v, u) : kind === 'min' ? v / 60 : v); const unit = { mass: U.massUnit(u), pct: '%', min: 'hours', count: '', num: '' }[kind]; const vals = some.map((p) => show(p.value)); const wide = vals.length ? Math.max(...vals) - Math.min(...vals) : 0; const fmt = (v) => (kind === 'count' ? Math.round(v).toLocaleString('en-US') : v.toFixed(wide > 12 ? 0 : 1));
+  const show = (v) => (kind === 'mass' ? U.toMass(v, u) : v); const unit = { mass: U.massUnit(u), pct: '%', count: '', num: '' }[kind]; const vals = some.map((p) => show(p.value)); const wide = vals.length ? Math.max(...vals) - Math.min(...vals) : 0; const fmt = (v) => (kind === 'count' ? Math.round(v).toLocaleString('en-US') : v.toFixed(wide > 12 ? 0 : 1));
   const avg = (d) => trailingAverage(whole, d).value; const low = some.reduce((a, p) => (!a || p.value < a.value ? p : a), null); const high = some.reduce((a, p) => (!a || p.value > a.value ? p : a), null); const by = some.length > 1 ? avg(some.at(-1).date) - mean(some.slice(0, 3).map((p) => p.value)) : null; const long = { month: 'short', day: 'numeric', year: 'numeric' };
   const marks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(span * f)).filter((n, i, a) => a.indexOf(n) === i);
   return <Section title="All of it"><div className="chips" role="group" aria-label="What to show">{all.map(([id, label]) => <button type="button" key={id} aria-pressed={id === k} onClick={() => setKey(id)}>{label}</button>)}</div>

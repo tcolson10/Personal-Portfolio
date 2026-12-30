@@ -18,7 +18,6 @@ export function roastFacts({ runs, days, race, today, units = 'imperial', guest 
     week: w7.count ? U.fmtDist(w7.distance, u) : null, count: w7.count || null, none: runs.length && !w7.count ? 1 : null, down: w7.count && prev.distance > w7.distance * 1.25 ? U.fmtDist(prev.distance - w7.distance, u) : null, up: prev.count && w7.distance > prev.distance * 1.2 ? 1 : null,
     longest: long ? U.fmtDist(long, u) : null, rest: long && long < race.distance * 0.8 ? U.fmtDist(race.distance - long, u) : null, empty: runs.length || guest ? null : 1,
     weight: b.weight ? U.fmtMass(b.weight, u, 0) : null, gained: b.month > 0.45 ? U.fmtMass(b.month, u) : null, lost: b.month < -0.45 ? U.fmtMass(-b.month, u) : null, flat: b.month !== null && Math.abs(b.month) <= 0.45 ? 1 : null, fat: b.fat ? `${b.fat.toFixed(0)}%` : null, steps: steps && steps.date === addDays(today, -1) ? steps.value.toLocaleString('en-US') : null, lazy: steps && steps.date === addDays(today, -1) && steps.value < 6000 ? steps.value.toLocaleString('en-US') : null, bodyAge: age ? String(Math.round(age.value)) : null, muscle: muscle ? U.fmtMass(muscle.value, u, 0) : null, hiding: b.weighed && daysBetween(b.weighed, today) > 7 ? daysBetween(b.weighed, today) : null,
-    sleep: b.sleep ? U.fmtHours(b.sleep.value) : null, tired: b.sleep && b.sleep.value < 390 ? U.fmtHours(b.sleep.value) : null, rested: b.sleep && b.sleep.value >= 480 ? U.fmtHours(b.sleep.value) : null,
   };
 }
 
@@ -105,11 +104,6 @@ export const LINES = [
   ['fat', (f) => `${f.fat} body fat. The rest is mustache and opinions.`],
   ['fat', (f) => `${f.fat} body fat. There’s a six-pack in there. It’s in witness protection.`],
   ['hiding', (f) => `${f.hiding} days since you weighed in. The scale filed a missing person report.`],
-  // Sleep
-  ['tired', (f) => `${f.tired} of sleep. I know raccoons with a better routine.`],
-  ['tired', (f) => `${f.tired}. That’s not a night’s sleep. That’s a long blink.`],
-  ['rested', (f) => `You slept ${f.rested}. So we can’t blame that. Shame. It was my best theory.`],
-  ['sleep dist', (f) => `${f.sleep} asleep, ${f.dist} running. We’ve found your sport.`],
   // The game he built. Lexi, Cody and Colsbag are the people he passes.
   ['', () => 'There’s a UFO in this game. They looked at you and took the cow.'],
   ['', () => 'You had to write code to be faster than your friends.'],
@@ -152,12 +146,13 @@ export const HECKLES = {
   finish: ['You finished! It’s a cartoon, but still.', 'They’re cheering for you. I checked behind you twice.', 'Confetti! Somebody has to sweep that up, you know.', 'Finish line! Keep going. The crowd likes you better from a distance.'],
   alien: ['You punched an alien. That’s not a personal best. That’s a war.', 'He said hi! He said HI!', 'Good luck up there. I’m not paying for the ride home.'],
   tested: ['They ran every test they have. You came back “slow.”', 'They crossed the galaxy to study you, and kept the mustache.', 'Science has seen enough. Out you go.'],
+  chopped: ['They kept you in four jars. That’s still more organized than your training plan.', 'You’re in jars now. You finally got cut.', 'They used power tools. On you, I’d have used a spoon.'],
   back: ['They gave you back. Even aliens have a return policy.', 'You went to space and your pace didn’t change.'],
   bigfoot: ['You hit Bigfoot. He’s not mad. He’s memorizing your face.', 'He’s got a long memory and size thirty feet. Run.', 'That was Bigfoot. Do you want me to call anybody?'],
   coach: ['That was me. You hit ME.', 'Oh, you want one-on-one coaching?', 'I’m putting down my whistle.'],
   beaten: ['Best core work you’ve done all year. Mostly mine.', 'You’ve got two black eyes. Now everybody will think you do a sport.', 'I went easy. I had a sandwich in the other hand.'],
   moose: ['Moose. Do not. I know that look. Do NOT.', 'Eight hundred pounds of salad says you’re waiting.'],
-  moosed: ['You punched a moose. The moose had a better form.', 'I had you down for a cramp. Not a moose.', 'He’s from here. You could’ve asked anybody.'],
+  moosed: ['He put an antler through your head. Didn’t hit anything important.', 'I had you down for a cramp. Not a moose.', 'He’s from here. You could’ve asked anybody.'],
   raccoon: ['You outran a raccoon. It has four-inch legs, but still.', 'You ate that? It was in his MOUTH.'],
   robbed: ['Robbed by a raccoon. He’s in better shape, and he lives in a can.', 'He’ll remember you as the easy one.'],
   skunk: ['Good news. Nobody’s going to run near you. Nobody’s going to do anything near you.', 'I’m a cartoon and I can smell that.'],

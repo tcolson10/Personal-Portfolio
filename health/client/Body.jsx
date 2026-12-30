@@ -13,7 +13,6 @@ import { Crumb, Link, Section, Segmented, Stat } from './ui.jsx';
 
 export function Body() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const [when, setWhen] = useState('now'); const b = body.now; const days = useMemo(() => fillIn(data.days), [data.days]); const weights = series(days, 'weight');
-  const nights = Array.from({ length: 14 }, (_, i) => { const date = addDays(today, i - 13); return { date, min: days[date]?.sleep }; });
   if (!Object.keys(days).length) return <><Crumb /><div className="page-head"><h1>Body</h1></div><p>Nothing here yet.{!data.guest && <> <Link to="/settings">Connect your iPhone</Link> once and it stays up to date.</>}</p></>;
   const then = when === 'then'; const weight = then ? b.start : b.weight; const made = then ? body.start : body.metrics; const build = T.build(made); const words = describe({ bodyFat: made.bodyFat, size: build.size });
   return <><Crumb />
@@ -25,7 +24,6 @@ export function Body() {
     <Scale days={days} />
     <History days={days} />
     <Moving />
-    {nights.some((n) => n.min) && <Section title="Sleep"><BarChart title="Hours asleep, last 14 nights" unit="hours" height={180} head={['Morning', 'Asleep']} bars={nights.map((n) => ({ label: fmtDate(n.date, { month: 'numeric', day: 'numeric' }), value: (n.min || 0) / 60, muted: !n.min, current: n.date === today, tip: fmtDate(n.date, { weekday: 'long', month: 'short', day: 'numeric' }), note: n.min ? U.fmtHours(n.min) : null }))} /></Section>}
     <Months days={days} /></>;
 }
 const Meter = ({ label, word, value, k, good }) => <div className="meter"><dt>{label}</dt><dd><b>{word}</b> <span>{value}</span><i className={good ? 'good' : ''} aria-hidden="true"><s style={{ width: `${Math.min(100, Math.max(4, k * 100))}%` }} /></i></dd></div>;

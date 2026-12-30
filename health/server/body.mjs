@@ -1,12 +1,13 @@
 import { HttpError, rateLimit, readText } from './http.mjs';
 import { randomToken, sha256 } from './crypto.mjs';
 import { parsePhone } from '../shared/phone.mjs';
+import { fmtDate } from '../shared/dates.mjs';
 
 export const PHONE = (owner) => `health/${owner}/state/phone`;
 const BODY = (owner) => `health/${owner}/body`; // one document per year
 const KEYS = 'health_phones';
 
-/** A key that can only add weight and sleep. Making a new one replaces the old. It is shown once; only its hash is kept. */
+/** A key that can only add numbers. Making a new one replaces the old. It is shown once; only its hash is kept. */
 export async function createKey(ctx, owner) {
   const token = `thp_${randomToken()}`; const hash = sha256(token);
   await ctx.db.tx(async (t) => { const old = await t.get(PHONE(owner)); if (old?.hash) t.del(`${KEYS}/${old.hash}`); t.set(`${KEYS}/${hash}`, { owner }); t.set(PHONE(owner), { hash, last: old?.last || null, result: null }); });
@@ -22,8 +23,6 @@ export async function mergeDays(t, owner, days) {
     const all = docs[i]?.days || {};
     for (const [date, d] of Object.entries(days)) if (date.startsWith(y)) {
       const was = all[date] || {}; const now = { ...was, ...d };
-      // An upload can start in the middle of a night. The longer record is the whole one.
-      if (was.sleep > (d.sleep || 0)) Object.assign(now, { sleep: was.sleep, deep: was.deep ?? null, rem: was.rem ?? null });
       // The first day of an upload is cut short, and today isn't over. These only ever go up.
       for (const k of ['steps', 'active', 'flights']) if (was[k] > (now[k] || 0)) now[k] = was[k];
       all[date] = now;
@@ -32,10 +31,10 @@ export async function mergeDays(t, owner, days) {
   });
 }
 const sane = (days) => Object.entries(days).filter(([d]) => d >= '2010-01-01' && Date.parse(d) < Date.now() + 86400000);
-/** One line for the phone to show when it is done. */
+/** One line for the phone to show when it is done. It says how far back the weigh-ins go, because that is what goes missing. */
 function summary(days, skipped) {
-  const say = [['weight', 'weigh-in', 'weigh-ins'], ['sleep', 'night of sleep', 'nights of sleep'], ['steps', 'day of steps', 'days of steps']].map(([k, one, many]) => [days.filter((d) => d[k] != null).length, one, many]).map(([n, one, many]) => `${n || 'no'} ${n === 1 ? one : many}`);
-  return `Got ${say.join(', ')}.${skipped ? ' Some of it was skipped. See Settings.' : ''}`;
+  const count = (k, one, many) => { const n = days.filter(([, d]) => d[k] != null).length; return `${n || 'no'} ${n === 1 ? one : many}`; }; const first = days.filter(([, d]) => d.weight != null).map(([d]) => d).sort()[0];
+  return `Got ${count('weight', 'weigh-in', 'weigh-ins')}${first ? ` back to ${fmtDate(first, { month: 'short', year: 'numeric' })}` : ''}, ${count('steps', 'day of steps', 'days of steps')}.${skipped ? ' Some of it was skipped. See Settings.' : ''}`;
 }
 export async function ingest(ctx, req) {
   await rateLimit(ctx.db, `phone-ip:${ctx.ip}`, 60, 900);
@@ -44,7 +43,7 @@ export async function ingest(ctx, req) {
   if (!key || key.owner !== ctx.owner) throw new HttpError(401, 'Not authorized.');
   let r; try { r = parsePhone(await readText(req, 4 * 1024 * 1024)); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, e.message); }
   const all = sane(r.days);
-  const result = { weights: all.filter(([, d]) => d.weight).length, nights: all.filter(([, d]) => d.sleep).length, skipped: r.skipped, problems: r.problems, message: summary(all.map(([, d]) => d), r.skipped) };
+  const result = { weights: all.filter(([, d]) => d.weight).length, skipped: r.skipped, problems: r.problems, message: summary(all, r.skipped) };
   if (!all.length && !r.skipped) throw new HttpError(400, 'Nothing arrived. Check that Shortcuts may read Health.');
   await ctx.db.tx(async (t) => { const p = await t.get(PHONE(key.owner)); if (all.length) await mergeDays(t, key.owner, Object.fromEntries(all)); if (p) t.set(PHONE(key.owner), { ...p, last: Date.now(), result }); });
   return result;

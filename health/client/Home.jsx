@@ -52,11 +52,11 @@ function Did() {
 export function changeText(kg, u) { const v = U.toMass(kg, u); return Math.abs(v) < 0.1 ? 'Same as a month ago' : `${v < 0 ? 'Down' : 'Up'} ${Math.abs(v).toFixed(1)} ${U.massUnit(u)} in a month`; }
 function Look() {
   const { data, today, body, prefs } = useApp(); const u = prefs.units; const b = body.now; const [muscle, age, steps] = ['muscle', 'age', 'steps'].map((k) => series(data.days, k).at(-1));
-  if (!Object.keys(data.days).length) return data.guest ? null : <section className="panel"><h2>My body</h2><p>Unknown. <Link to="/settings">Connect your iPhone</Link> and your weight and sleep fill in on their own.</p></section>;
+  if (!Object.keys(data.days).length) return data.guest ? null : <section className="panel"><h2>My body</h2><p>Unknown. <Link to="/settings">Connect your iPhone</Link> and your weight and steps fill in on their own.</p></section>;
   return <Link to="/body" className="panel"><h2>My body<Icon name="next" /></h2>
     <div className="panel-art"><TrevSprite mode="flex" label="Trev flexing, drawn from his latest numbers" /></div>
     <p className="panel-line"><b>{b.weight ? U.fmtMass(b.weight, u, 0) : 'No recent weigh-in'}</b><small>{b.weight ? (b.month == null ? 'Average of the last 7 days' : changeText(b.month, u)) : `Last one ${fmtDate(b.weighed)}`}</small></p>
-    <dl className="stats">{steps && <Stat label="Steps" value={steps.value.toLocaleString('en-US')} note={steps.date === today ? 'So far today' : dayName(steps.date, today)} />}<Stat label="Last sleep" value={b.sleep ? U.fmtHours(b.sleep.value) : '–'} note={b.sleep ? dayName(b.sleep.date, today) : null} /><Stat label="Body fat" value={b.fat ? `${b.fat.toFixed(0)}%` : '–'} />{muscle && <Stat label="Muscle mass" value={U.fmtMass(muscle.value, u)} />}{age && <Stat label="Metabolic age" value={Math.round(age.value)} />}</dl></Link>;
+    <dl className="stats">{steps && <Stat label="Steps" value={steps.value.toLocaleString('en-US')} note={steps.date === today ? 'So far today' : dayName(steps.date, today)} />}<Stat label="Body fat" value={b.fat ? `${b.fat.toFixed(0)}%` : '–'} />{muscle && <Stat label="Muscle mass" value={U.fmtMass(muscle.value, u)} />}{age && <Stat label="Metabolic age" value={Math.round(age.value)} />}</dl></Link>;
 }
 function Footer() {
   const { data, syncing } = useApp(); const s = data.strava;

@@ -54,4 +54,3 @@ export const fmtSigned = (v, digits = 1) => {
   const r = Number(v.toFixed(digits));
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(digits)}`;
 };
-export const fmtHours = (min) => (num(min) ? `${Math.floor(Math.round(min) / 60)}h ${Math.round(min) % 60}m` : DASH);
